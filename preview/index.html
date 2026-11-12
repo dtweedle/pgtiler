@@ -456,22 +456,22 @@
         BASEMAPS['squiggly-base-test'] = buildSquigglyStyle('squiggly.v1.base-test');
 
         // ── DEM source configs ──────────────────────────────────────────────
+        // Bounds and zoom range come from Martin's TileJSON, i.e. from the archive
+        // itself. Hard-coding them went stale when terrain grew from the Eastern
+        // Seaboard to all of Australia, and MapLibre never requests a tile outside
+        // a source's bounds.
         const TERRAIN_DEM_OPTS = {
             type: 'raster-dem',
-            tiles: [`${MARTIN}/squiggly.v1.terrain/{z}/{x}/{y}`],
+            url: `${MARTIN}/squiggly.v1.terrain`,
             encoding: 'terrarium',
             tileSize: 512,
-            maxzoom: 12,
-            bounds: [146, -37, 155, -27],
         };
 
         const TEST_TERRAIN_DEM_OPTS = {
             type: 'raster-dem',
-            tiles: [`${MARTIN}/squiggly.v1.terrain-test/{z}/{x}/{y}`],
+            url: `${MARTIN}/squiggly.v1.terrain-test`,
             encoding: 'terrarium',
             tileSize: 512,
-            maxzoom: 12,
-            bounds: [146, -37, 147, -36],
         };
 
 
