@@ -203,9 +203,9 @@ as the DEM download. **Both VRTs now index the identical 868 tiles.**
 > [!info] The terrain archive now covers all of Australia
 > Until October 2026 the terrain archive covered only the Eastern Seaboard
 > (146–154°E, 27–37°S, 16,805 tiles from the March benchmark), although the
-> config had been widened. The first full build ran on 2026-10-22–23. Its MBTiles
-> spans 112–154°E, 10–44°S and passes `check-terrain.py`. See
-> [[#The first full-Australia build]].
+> config had been widened. The first full build ran on 2026-10-22–23. It spans
+> 112–154°E, 10–44°S, passes `check-terrain.py`, and was uploaded to R2 on
+> 2026-10-23 as version `dfc3ab18e2`. See [[#The first full-Australia build]].
 
 ---
 
@@ -335,7 +335,7 @@ flowchart TD
     V -->|"Step 1 · gdalwarp merge<br/>17 min"| B["australia-dem-clean.tif<br/>one 151,200 × 122,400 grid · 24 GB"]
     B -->|"Step 2 · rio-rgbify<br/>5 h 20 min, 8 workers"| C["australia-terrain.mbtiles<br/>284,864 PNG tiles · 49 GB"]
     C -->|"Step 3 · metadata<br/>seconds"| C2["same file, plus name,<br/>attribution and bounds"]
-    C2 -->|"Step 4 · pmtiles convert<br/>hours: see below"| D["squiggly.v1.terrain.pmtiles<br/>tiles/"]
+    C2 -->|"Step 4 · pmtiles convert<br/>hours: see below"| D["squiggly.v1.terrain.pmtiles<br/>tiles/ · 52 GB"]
     C2 -.->|"check-terrain.py"| K{"heights, coverage<br/>and spikes OK?"}
 ```
 
@@ -482,7 +482,7 @@ into the PMTiles header, and the worker builds TileJSON from them.
 >
 > **Fixed in the script, October 2026,** by this step. Verified on the 2026-10-23
 > full-build MBTiles: name, attribution and bounds 112–154°E, 10–44°S are all
-> present. The archive on R2 still has the problem until the new one is uploaded.
+> present. On R2 since 2026-10-23, so dev's TileJSON now carries them.
 
 ### Step 4 — Convert to PMTiles
 
@@ -581,7 +581,8 @@ How to run it is in [[DEVELOPING#2 · Check the output]].
 | 2 · Encode | 5 h 20 min | `australia-terrain.mbtiles`, 49 GB, 284,864 tiles |
 | 3 · Metadata | seconds | name, attribution, bounds |
 | 4 · Convert, attempt 1 | failed after 4 h 5 min at 81% | Docker VM disk full ([[#Problem 2 — the temp file landed on Docker's small disk\|problem 2]]) |
-| 4 · Convert, attempt 2 | 82% after 4 h 16 min, ~7 tiles/s | still running at the time of writing ([[#Problem 1 — no index on the tiles table\|problem 1]]) |
+| 4 · Convert, attempt 2 | 6 h 8 min, slowing to ~7 tiles/s on z12 ([[#Problem 1 — no index on the tiles table\|problem 1]]) | `squiggly.v1.terrain.pmtiles`, 52.1 GB; 140,466 unique tiles after deduplication |
+| Upload to R2 | 25 min at ~30–40 MiB/s, 776 parts of 64 MB | version `dfc3ab18e2`, live on dev 12 s after the upload completed |
 
 `check-terrain.py --sample 40` on the MBTiles found no problems:
 - Kosciuszko 2226 m, Hotham 1860 m, Ossa 1609 m, Zeil 1518 m and Uluru 856 m.
@@ -637,16 +638,13 @@ Collected from the walkthrough above, in rough order of how much they matter:
 1. **The terrain MBTiles has no index, so conversion takes hours** — see
    [[#Problem 1 — no index on the tiles table]]. The one-line fix is proposed, not
    yet applied.
-2. **The new full-Australia terrain isn't uploaded yet.** R2 still serves the
-   Eastern Seaboard archive, with no attribution and wrong bounds. That's a
-   licence-compliance issue, not just untidy metadata.
-3. **rio-rgbify runs under x86 emulation** — the 5-hour step. A native arm64
+2. **rio-rgbify runs under x86 emulation** — the 5-hour step. A native arm64
    image is the most promising speed-up, unmeasured.
-4. **`australia-dem.vrt` is built but never read,** and the two VRTs are identical
+3. **`australia-dem.vrt` is built but never read,** and the two VRTs are identical
    anyway. Drop the unused one, and correct [[CLAUDE]] and [[scripts/SCRIPTS]],
    which say contours use it.
-5. **No incremental regeneration** — a one-tile DEM update rebuilds everything.
-6. **The contour "3× upsample" is really a same-resolution smoothing pass** — see
+4. **No incremental regeneration** — a one-tile DEM update rebuilds everything.
+5. **The contour "3× upsample" is really a same-resolution smoothing pass** — see
    [[#Why upsample before tracing]]. Fine as a smoother; the docs and the unused
    `SMOOTH_FACTOR` overstate it.
 
@@ -656,3 +654,5 @@ Fixed along the way:
 - Terrain metadata (name, attribution, bounds), fixed in October 2026.
 - The terrain conversion's temp file now goes on the Mac's disk, not Docker's VM
   disk (October 2026).
+- Terrain covered only the Eastern Seaboard, with no attribution. The
+  full-Australia archive replaced it on R2 on 2026-10-23.

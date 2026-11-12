@@ -26,7 +26,7 @@ and backlinks. On GitHub those links show as plain text.
 - [AWS CLI](https://aws.amazon.com/cli/) — Copernicus DEM download, no AWS account needed
 - [Python 3](https://www.python.org/) — preview server and `check-terrain.py`
 - [rclone](https://rclone.org/) and [Node.js / npm](https://nodejs.org/) — only for publishing (R2 uploads, the worker)
-- **Disk:** ~2.4 GB for the OSM extract and Planetiler's downloads, ~27 GB Copernicus DEM (868 tiles), ~11 GB of archives today. A full-Australia terrain build needs about another 175 GB while it runs. See [DEVELOPING.md](docs/DEVELOPING.md#5--pre-flight-and-the-full-build).
+- **Disk:** ~2.4 GB for the OSM extract and Planetiler's downloads, ~27 GB Copernicus DEM (868 tiles), ~58 GB of archives (52 GB of it terrain). A full-Australia terrain build needs about another 175 GB while it runs. See [DEVELOPING.md](docs/DEVELOPING.md#5--pre-flight-and-the-full-build).
 
 ## Quick start
 

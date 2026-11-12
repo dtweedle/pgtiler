@@ -257,6 +257,21 @@ Confirmed by running the Worker against a local R2 emulation:
 - Swapping the object underneath a warm isolate and immediately requesting the
   old version returns `max-age=60`, not `immutable` — the stale-isolate fix.
 
+Confirmed on dev against the real bucket, uploading the 52 GB full-Australia
+terrain archive (776-part multipart ETag) on 2026-10-23:
+
+- TileJSON moved from version `ea3bc959ae` to `dfc3ab18e2` within 12 s of the
+  upload completing, with the new archive's bounds and attribution.
+- A tile at the new version: `200`, `immutable`, `X-Tile-Cache: miss`, then
+  `hit` with `CF-Cache-Status: HIT` on repeat.
+- A tile at the old version: still `200`, served from the new archive, with
+  `max-age=60`. A map opened before the upload keeps working without pinning
+  mismatched bytes.
+- Tile bytes from dev matched the local archive exactly.
+
+That's the first end-to-end proof of [[#^assumption-2|Assumption 2]] with a
+multipart ETag, which the unit tests covered only in isolation.
+
 ---
 
 ## Hazard: a bad deploy pins itself for a year

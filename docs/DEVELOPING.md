@@ -282,9 +282,8 @@ archives and their multipart ETags. Layout, config and deploy targets are in
 - [ ] The changed pipeline passes steps 1–3 in test mode.
 - [ ] **Disk:** `df -h .` Needs on top of what's already there:
   - Terrain, measured on the October 2026 build: a 24 GB merged GeoTIFF, a 49 GB
-    MBTiles, and a conversion temp file that grows to about the MBTiles' size.
-    The PMTiles should be of similar size, though that's not yet measured. Allow
-    about 175 GB.
+    MBTiles, a conversion temp file that grows to about the MBTiles' size, and a
+    52 GB PMTiles. Allow about 175 GB.
   - Contours: the smoothed DEM tiles, about 50 MB each uncompressed (≈ 45 GB
     for 868), held until the run finishes, plus the GeoJSON.
 - [ ] **Docker's own disk:** big temporary files must go to a bind mount, not the
