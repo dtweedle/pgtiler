@@ -214,6 +214,11 @@ npx wrangler r2 object put squiggly-maps-v1/squiggly.v1.base-test.pmtiles \
 Then `./scripts/deploy-worker.sh --local` and `curl http://localhost:8787/` to
 see what's available.
 
+`--local` passes `--local-upstream localhost:8787`. Without it, `wrangler dev
+--env dev` presents requests as arriving on the dev route (`dev.tweed.nz`), so
+TileJSON built from the request origin would send clients to the real dev
+worker for tiles.
+
 `--local-remote` skips the seeding and reads the real bucket instead — slower,
 but the only local mode that exercises production archives and their multipart
 ETags.

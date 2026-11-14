@@ -103,7 +103,11 @@ case "$MODE" in
             echo "  Note: local objects get single-part MD5 ETags. Production archives"
             echo "  are multipart — use --local-remote to exercise those."
             echo ""
-            npx --prefix "$WORKER_DIR" wrangler dev --cwd "$WORKER_DIR" --env dev
+            # Without --local-upstream, wrangler presents requests as arriving on
+            # the dev route (dev.tweed.nz), and TileJSON would send clients there
+            # for tiles instead of to this local worker.
+            npx --prefix "$WORKER_DIR" wrangler dev --cwd "$WORKER_DIR" --env dev \
+                --port 8787 --local-upstream localhost:8787
         else
             echo "  Reading the REAL R2 bucket (real archives, real multipart ETags)."
             echo ""
