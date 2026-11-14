@@ -26,3 +26,7 @@ __pycache__/
 # Cloudflare Worker build/state
 worker/node_modules/
 worker/.wrangler/
+
+# Claude Code — per-machine settings and agent worktrees (the skills are shared)
+.claude/settings.local.json
+.claude/worktrees/
