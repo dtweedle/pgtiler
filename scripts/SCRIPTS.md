@@ -8,7 +8,7 @@ Shell scripts for downloading data, generating tiles, and running local services
 |--------|-------------|
 | `init.sh` | Creates the `datasets/` and `tiles/` directories and downloads the OSM extract. The DEM is a separate download |
 | `download-osm-base-vectors.sh` | Downloads the Australia OSM extract from Geofabrik |
-| `download-copernicus-dem.sh` | Downloads the 868 Copernicus GLO-30 DEM tiles covering Australia from AWS S3 with the AWS CLI on the host (no account needed), skipping any already present, then runs `build-vrts.sh` |
+| `download-copernicus-dem.sh` | Downloads the 868 Copernicus GLO-30 DEM tiles covering Australia from AWS S3 with the AWS CLI on the host (no account needed), skipping any already present, then runs `build-vrts.sh`. With `--test`, downloads only the test tile and runs `build-vrts.sh --test` |
 | `build-vrts.sh` | Builds VRT index files from DEM tiles: `australia-terrain.vrt`, which the terrain pipeline reads, and `australia-dem.vrt`, the same 868 tiles, which nothing reads. Contours read the GeoTIFFs directly |
 | `generate-osm-tiles.sh` | Runs Planetiler to convert OSM data into OpenMapTiles vector tiles → `squiggly.v1.base.pmtiles` |
 | `generate-contours.sh` | Smooths each DEM tile with a cubic-spline resample, generates 20m contour lines (parallel), builds vector tiles with tippecanoe → `squiggly.v1.contours.pmtiles` |
@@ -16,8 +16,9 @@ Shell scripts for downloading data, generating tiles, and running local services
 | `check-terrain.py` | Checks a terrain MBTiles before conversion/upload: metadata, coverage per zoom, decoded spot heights, 256 m-boundary spike scan. Standard-library Python |
 | `test-config.sh` | Shared configuration for `--test` mode (single Bright, VIC tile) |
 | `preview.sh` | Starts a local HTTP server for the preview page. `R2_PUBLIC_URL=<url> ./scripts/preview.sh` points it at a deployed worker |
+| `sandbox.sh` | The test area, served the way production serves it. Builds any missing test archive (fetching only the test DEM tile if needed), resets the local worker's R2 emulation and loads the `-test` archives into it, then runs the worker on :8787 and the preview on :8080 against it. Ctrl-C stops both. `--rebuild` clears the cached test intermediates and regenerates the archives |
 | `upload-tiles.sh` | Uploads every non-test `squiggly.v1.*.pmtiles` in `tiles/` to the R2 bucket via rclone, in 64 MB parts |
-| `deploy-worker.sh` | Deploys the Cloudflare Worker in `worker/` that serves tiles from those archives, after its typecheck and tests pass. Takes `dev` \| `production` \| `--local` \| `--local-remote`. Production has no hostname yet (see [worker/README.md](../worker/README.md#custom-domain)) |
+| `deploy-worker.sh` | Deploys the Cloudflare Worker in `worker/` that serves tiles from those archives, after its typecheck and tests pass. Takes `dev` \| `production` \| `--local` \| `--local-remote`; arguments after the local modes go to `wrangler dev`. Production has no hostname yet (see [worker/README.md](../worker/README.md#custom-domain)) |
 | `upload-style.sh` | Uploads `styles/squiggly-outdoor.json` to R2 with its source URLs rewritten to `R2_PUBLIC_URL` |
 
 ## Running order
@@ -37,11 +38,15 @@ docker compose restart martin
 ./scripts/preview.sh
 ```
 
+For a quick look at the test area through the real worker instead, skip all of
+the above and run `./scripts/sandbox.sh`.
+
 ## Test mode
 
-All generation scripts accept `--test` to process only a single 1°×1° DEM tile around Bright, Victoria. Outputs are suffixed with `-test` (e.g. `squiggly.v1.terrain-test.pmtiles`).
+All generation scripts accept `--test` to process only a single 1°×1° DEM tile around Bright, Victoria. Outputs are suffixed with `-test` (e.g. `squiggly.v1.terrain-test.pmtiles`). The DEM download accepts it too, fetching just that tile, so test mode doesn't need the full download.
 
 ```bash
+./scripts/download-copernicus-dem.sh --test   # only needed if the full DEM isn't downloaded
 ./scripts/build-vrts.sh --test
 ./scripts/generate-contours.sh --test
 ./scripts/generate-terrain-tiles.sh --test

@@ -34,6 +34,7 @@
             padding: 3px 0;
         }
         .radio-option input[type="radio"] { cursor: pointer; accent-color: #7ec8e3; }
+        .worker-note { font-size: 11px; color: #e07a5f; padding: 3px 0; }
 
         #links { margin-top: auto; padding-top: 12px; border-top: 1px solid #2a2a4a; }
         #links a { color: #7ec8e3; font-size: 11px; display: block; margin-bottom: 4px; }
@@ -474,22 +475,11 @@
             tileSize: 512,
         };
 
-
-        const R2_TERRAIN_DEM_OPTS = R2_URL ? {
-            type: 'raster-dem',
-            url: `${R2_URL}/squiggly.v1.terrain.json`,
-            encoding: 'terrarium',
-            tileSize: 512,
-        } : null;
-
         // ── Contours layer management ───────────────────────────────────────
         const CONTOUR_LAYERS = {
             local: { sourceId: 'contours', sourceOpts: { type: 'vector', url: `${MARTIN}/squiggly.v1.contours` } },
             'local-test': { sourceId: 'contours-test', sourceOpts: { type: 'vector', url: `${MARTIN}/squiggly.v1.contours-test` } },
         };
-        if (R2_URL) {
-            CONTOUR_LAYERS.r2 = { sourceId: 'r2-contours', sourceOpts: { type: 'vector', url: `${R2_URL}/squiggly.v1.contours.json` } };
-        }
 
         function contourLayerIds(sourceId) {
             return [`${sourceId}-line`, `${sourceId}-label`];
@@ -576,9 +566,6 @@
                 type: 'raster',
             },
         };
-        if (R2_TERRAIN_DEM_OPTS) {
-            HILLSHADE_LAYERS.r2 = { sourceId: 'r2-terrain-hillshade', sourceOpts: R2_TERRAIN_DEM_OPTS, layerId: 'r2-hillshade', type: 'hillshade' };
-        }
 
         function insertionPoint() {
             return map.getStyle().layers.find(l => l.type !== 'background' && l.type !== 'raster' && l.type !== 'hillshade')?.id;
@@ -633,9 +620,6 @@
             local: { sourceId: 'terrain-3d', sourceOpts: TERRAIN_DEM_OPTS },
             'local-test': { sourceId: 'terrain-test-3d', sourceOpts: TEST_TERRAIN_DEM_OPTS },
         };
-        if (R2_TERRAIN_DEM_OPTS) {
-            TERRAIN_SOURCES.r2 = { sourceId: 'r2-terrain-3d', sourceOpts: R2_TERRAIN_DEM_OPTS };
-        }
 
         function applyTerrain(value) {
             active.terrain = value;
@@ -704,36 +688,99 @@
             });
         });
 
-        // ── R2 dynamic options ──────────────────────────────────────────────
-        if (R2_URL) {
-            // R2 basemap
-            function addR2Radio(container, groupName, value, label) {
-                const el = document.createElement('label');
-                el.className = 'radio-option';
-                el.innerHTML = `<input type="radio" name="${groupName}" value="${value}"> ${label}`;
-                el.querySelector('input').addEventListener('change', e => {
-                    if (groupName === 'maps') map.setStyle(BASEMAPS[e.target.value]);
-                    else if (groupName === 'contours') applyContours(e.target.value);
-                    else if (groupName === 'hillshade') applyHillshade(e.target.value);
-                    else if (groupName === 'terrain') applyTerrain(e.target.value);
-                });
-                container.appendChild(el);
+        // ── Worker options ──────────────────────────────────────────────────
+        // Built from the worker's index rather than fixed names, so whatever it
+        // serves (test archives in the sandbox, every region on dev) shows up
+        // without editing this page. Each archive's TileJSON decides its group.
+        const WORKER_GROUPS = ['maps', 'contours', 'hillshade', 'terrain'];
+
+        function addWorkerRadio(groupName, value, label) {
+            const el = document.createElement('label');
+            el.className = 'radio-option';
+            el.innerHTML = `<input type="radio" name="${groupName}" value="${value}"> ${label}`;
+            el.querySelector('input').addEventListener('change', e => {
+                if (groupName === 'maps') map.setStyle(BASEMAPS[e.target.value]);
+                else if (groupName === 'contours') applyContours(e.target.value);
+                else if (groupName === 'hillshade') applyHillshade(e.target.value);
+                else if (groupName === 'terrain') applyTerrain(e.target.value);
+            });
+            document.getElementById(`r2-${groupName}`).appendChild(el);
+        }
+
+        function showWorkerNote(text) {
+            for (const groupName of WORKER_GROUPS) {
+                const el = document.createElement('div');
+                el.className = 'worker-note';
+                el.textContent = text;
+                document.getElementById(`r2-${groupName}`).appendChild(el);
+            }
+        }
+
+        async function fetchJson(url) {
+            const resp = await fetch(url);
+            if (!resp.ok) throw new Error(`${url}: HTTP ${resp.status}`);
+            return resp.json();
+        }
+
+        function addWorkerArchive(name, url, tilejson) {
+            const value = `worker:${name}`;
+            const label = `${name} (worker)`;
+            const ext = (tilejson.tiles?.[0] ?? '').split('.').pop();
+
+            if (ext === 'mvt' || ext === 'pbf') {
+                if ((tilejson.vector_layers ?? []).some(l => l.id === 'contours')) {
+                    CONTOUR_LAYERS[value] = { sourceId: `worker-contours-${name}`, sourceOpts: { type: 'vector', url } };
+                    addWorkerRadio('contours', value, label);
+                } else {
+                    const sourceId = `worker-base-${name}`;
+                    BASEMAPS[value] = {
+                        version: 8,
+                        glyphs: GLYPHS_URL,
+                        sources: { [sourceId]: { type: 'vector', url } },
+                        layers: buildOutdoorStyle(sourceId),
+                    };
+                    addWorkerRadio('maps', value, label);
+                }
+                return;
             }
 
-            // R2 basemap style
-            const r2BaseSourceId = 'squiggly-v1-base-r2';
-            BASEMAPS['r2-base'] = {
-                version: 8,
-                glyphs: GLYPHS_URL,
-                sources: { [r2BaseSourceId]: { type: 'vector', url: `${R2_URL}/squiggly.v1.base.json` } },
-                layers: buildOutdoorStyle(r2BaseSourceId),
+            // Raster archives are terrarium terrain: usable for hillshade and 3D
+            const demOpts = { type: 'raster-dem', url, encoding: 'terrarium', tileSize: 512 };
+            HILLSHADE_LAYERS[value] = {
+                sourceId: `worker-hillshade-${name}`,
+                sourceOpts: demOpts,
+                layerId: `worker-hillshade-${name}-layer`,
+                type: 'hillshade',
             };
-
-            addR2Radio(document.getElementById('r2-maps'), 'maps', 'r2-base', 'squiggly.v1.base (R2)');
-            addR2Radio(document.getElementById('r2-contours'), 'contours', 'r2', 'squiggly.v1.contours (R2)');
-            addR2Radio(document.getElementById('r2-hillshade'), 'hillshade', 'r2', 'squiggly.v1.hillshade (R2)');
-            addR2Radio(document.getElementById('r2-terrain'), 'terrain', 'r2', 'squiggly.v1.terrain (R2)');
+            TERRAIN_SOURCES[value] = { sourceId: `worker-3d-${name}`, sourceOpts: demOpts };
+            addWorkerRadio('hillshade', value, label);
+            addWorkerRadio('terrain', value, label);
         }
+
+        async function loadWorkerOptions() {
+            let index;
+            try {
+                index = await fetchJson(`${R2_URL}/`);
+            } catch (err) {
+                console.warn(err);
+                showWorkerNote(`Worker unreachable: ${R2_URL}`);
+                return;
+            }
+
+            const entries = await Promise.all(index.archives.map(async archive => {
+                try {
+                    return { ...archive, tilejsonDoc: await fetchJson(archive.tilejson) };
+                } catch (err) {
+                    console.warn(err);
+                    return null;
+                }
+            }));
+            for (const entry of entries.filter(Boolean)) {
+                addWorkerArchive(entry.name, entry.tilejson, entry.tilejsonDoc);
+            }
+        }
+
+        if (R2_URL) loadWorkerOptions();
     </script>
 </body>
 </html>

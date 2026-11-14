@@ -19,6 +19,8 @@ set -euo pipefail
 #   ./scripts/deploy-worker.sh --local        Run locally against a local R2 emulation
 #   ./scripts/deploy-worker.sh --local-remote Run locally against the real R2 bucket
 #
+# Arguments after --local or --local-remote are passed on to `wrangler dev`.
+#
 # dev and production are configured identically in wrangler.toml and read the
 # same bucket — dev differs only in worker name and hostname. That is deliberate:
 # dev is meant to reproduce production, including the real archives' multipart
@@ -29,6 +31,8 @@ PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 WORKER_DIR="$PROJECT_DIR/worker"
 
 MODE="${1:-}"
+shift || true
+DEV_ARGS=("$@")
 
 usage() {
     sed -n '/^# Usage:/,/^$/p' "$0" | sed 's/^# \{0,1\}//'
@@ -95,10 +99,8 @@ case "$MODE" in
         echo "  http://localhost:8787/{archive}/{version}/{z}/{x}/{y}.{ext} — tiles"
         echo ""
         if [[ "$MODE" == "--local" ]]; then
-            echo "  Local R2 emulation — seed it first:"
-            echo "    cd worker && npx wrangler r2 object put \\"
-            echo "      squiggly-maps-v1/squiggly.v1.base-test.pmtiles \\"
-            echo "      --file ../tiles/squiggly.v1.base-test.pmtiles --local"
+            echo "  Local R2 emulation — load the test archives and serve them with:"
+            echo "    ./scripts/sandbox.sh"
             echo ""
             echo "  Note: local objects get single-part MD5 ETags. Production archives"
             echo "  are multipart — use --local-remote to exercise those."
@@ -106,12 +108,15 @@ case "$MODE" in
             # Without --local-upstream, wrangler presents requests as arriving on
             # the dev route (dev.tweed.nz), and TileJSON would send clients there
             # for tiles instead of to this local worker.
+            # ${a[@]+...} because bash 3.2 treats an empty array as unbound under set -u
             npx --prefix "$WORKER_DIR" wrangler dev --cwd "$WORKER_DIR" --env dev \
-                --port 8787 --local-upstream localhost:8787
+                --port 8787 --local-upstream localhost:8787 \
+                ${DEV_ARGS[@]+"${DEV_ARGS[@]}"}
         else
             echo "  Reading the REAL R2 bucket (real archives, real multipart ETags)."
             echo ""
-            npx --prefix "$WORKER_DIR" wrangler dev --cwd "$WORKER_DIR" --env dev --remote
+            npx --prefix "$WORKER_DIR" wrangler dev --cwd "$WORKER_DIR" --env dev --remote \
+                ${DEV_ARGS[@]+"${DEV_ARGS[@]}"}
         fi
         ;;
 esac

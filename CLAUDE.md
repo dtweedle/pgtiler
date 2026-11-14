@@ -45,12 +45,17 @@ docker compose restart martin
 # Serve the preview page (open at http://localhost:8080)
 ./scripts/preview.sh
 
+# Local sandbox: build missing test archives, serve them from the local worker
+# (:8787) and open the preview against it (:8080). --rebuild regenerates them
+./scripts/sandbox.sh
+
 # Production: upload archives to R2, then deploy the tile worker
 ./scripts/upload-tiles.sh
 ./scripts/deploy-worker.sh dev      # then: production. --local / --local-remote run it on :8787
 ./scripts/upload-style.sh
 
 # Test mode — all generation scripts accept --test for fast iteration
+./scripts/download-copernicus-dem.sh --test   # just the test tile, if the full DEM isn't downloaded
 ./scripts/build-vrts.sh --test
 ./scripts/generate-contours.sh --test
 ./scripts/generate-terrain-tiles.sh --test
@@ -145,3 +150,4 @@ Martin auto-serves any `.pmtiles` or `.mbtiles` file in `tiles/`. The filename (
 | `http://localhost:3000/catalog` | All available tile sources |
 | `http://localhost:3000/{source}` | TileJSON for a source |
 | `http://localhost:8080` | MapLibre preview page |
+| `http://localhost:8787` | Local tile worker (`sandbox.sh`, or `deploy-worker.sh --local`) |

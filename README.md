@@ -42,7 +42,10 @@ docker compose restart martin              # 5. pick up the new archives
 ```
 
 Every generation script takes `--test`, which builds a single 1°×1° tile around
-Bright, Victoria in minutes. **Use it before any full build.** The workflow is in
+Bright, Victoria in minutes. **Use it before any full build.** To see the test
+area served the way production serves it, run `./scripts/sandbox.sh`: it builds
+what's missing (only the test DEM tile is needed) and opens the preview against a
+local copy of the tile worker. The workflow is in
 [docs/DEVELOPING.md](docs/DEVELOPING.md).
 
 ## Tile archives
@@ -112,6 +115,7 @@ pgtiler/
 │   ├── check-terrain.py                 # Verify a terrain build before upload
 │   ├── test-config.sh                   # Shared test mode configuration
 │   ├── preview.sh                       # Start local preview server
+│   ├── sandbox.sh                       # Test area via the local worker + preview
 │   └── SCRIPTS.md                       # Script documentation
 ├── .env.example                         # R2 upload configuration template
 ├── docker-compose.yml                   # All services

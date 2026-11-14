@@ -203,21 +203,15 @@ done.
 
 ## Local dev
 
-`--local` uses a local R2 emulation, not the real bucket, so seed it first:
-
-```bash
-cd worker
-npx wrangler r2 object put squiggly-maps-v1/squiggly.v1.base-test.pmtiles \
-  --file ../tiles/squiggly.v1.base-test.pmtiles --local
-```
-
-Then `./scripts/deploy-worker.sh --local` and `curl http://localhost:8787/` to
-see what's available.
+`--local` uses a local R2 emulation, not the real bucket. The easy way to fill
+it is `./scripts/sandbox.sh` from the repo root: it resets the emulation, loads
+every `tiles/*-test.pmtiles`, starts the worker and opens the preview against it.
+`curl http://localhost:8787/` shows what's being served.
 
 `--local` passes `--local-upstream localhost:8787`. Without it, `wrangler dev
 --env dev` presents requests as arriving on the dev route (`dev.tweed.nz`), so
 TileJSON built from the request origin would send clients to the real dev
-worker for tiles.
+worker for tiles. Arguments after `--local` go on to `wrangler dev`.
 
 `--local-remote` skips the seeding and reads the real bucket instead — slower,
 but the only local mode that exercises production archives and their multipart

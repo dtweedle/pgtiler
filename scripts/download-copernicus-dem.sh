@@ -4,10 +4,20 @@ set -euo pipefail
 # Download Copernicus GLO-30 DEM tiles for Australia from AWS S3
 # No API key required — the bucket is publicly accessible (requester-pays disabled)
 # Requires: AWS CLI (brew install awscli)
+#
+# With --test, downloads only the test tile (see test-config.sh) and builds the
+# test VRTs, so test mode works without the full 27 GB download.
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 DEST="$PROJECT_DIR/datasets/sources/copernicus-dem"
+
+# ── Test mode ────────────────────────────────────────────────────────────
+TEST_MODE=false
+if [[ "${1:-}" == "--test" ]]; then
+    TEST_MODE=true
+    source "$SCRIPT_DIR/test-config.sh"
+fi
 
 # Australia bounding box (mainland + Tasmania)
 SOUTH=-44
@@ -15,12 +25,24 @@ NORTH=-10
 WEST=112
 EAST=154
 
+# Test mode: the test tile's own 1°×1° box, so the loop below yields exactly it
+if $TEST_MODE; then
+    SOUTH=$TEST_SOUTH
+    NORTH=$TEST_NORTH
+    WEST=$TEST_WEST
+    EAST=$TEST_EAST
+fi
+
 S3_BUCKET="s3://copernicus-dem-30m"
 MAX_PARALLEL=10
 
 mkdir -p "$DEST"
 
-echo "Downloading Copernicus GLO-30 DEM tiles for Australia..."
+if $TEST_MODE; then
+    echo "Downloading the Copernicus GLO-30 test tile (Bright, Victoria)..."
+else
+    echo "Downloading Copernicus GLO-30 DEM tiles for Australia..."
+fi
 echo "Bounding box: S=$SOUTH N=$NORTH W=$WEST E=$EAST"
 echo "Parallel downloads: $MAX_PARALLEL"
 
@@ -75,10 +97,20 @@ else
     printf '%s\n' "${tile_list[@]}" | xargs -P "$MAX_PARALLEL" -I {} bash -c 'download_tile "$@"' _ {}
 fi
 
+# The test tile is land, so unlike an ocean tile its absence is a real failure
+if $TEST_MODE && [[ ! -f "$DEST/${TEST_TILE}.tif" ]]; then
+    echo "Error: could not download ${TEST_TILE}.tif"
+    exit 1
+fi
+
 downloaded=$(find "$DEST" -name '*.tif' | wc -l | tr -d ' ')
 echo ""
 echo "Download complete: ${downloaded} tiles in $DEST"
 echo "Total size: $(du -sh "$DEST" | cut -f1)"
 echo ""
 echo "Building VRT index files..."
-"$SCRIPT_DIR/build-vrts.sh"
+if $TEST_MODE; then
+    "$SCRIPT_DIR/build-vrts.sh" --test
+else
+    "$SCRIPT_DIR/build-vrts.sh"
+fi

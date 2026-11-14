@@ -12,7 +12,7 @@ related:
   - "[[SERVING]]"
   - "[[worker/README]]"
   - "[[scripts/SCRIPTS]]"
-updated: 2026-10-23
+updated: 2026-11-15
 ---
 
 # Developing
@@ -29,7 +29,7 @@ shaped the way it is, is in [[GENERATION]].
 ```mermaid
 flowchart TD
     A["1 · Test mode<br/>one 1°×1° tile · minutes"] --> B["2 · Check the output<br/>header · coverage · decoded values"]
-    B --> C["3 · Look at it<br/>Martin + preview"]
+    B --> C["3 · Look at it<br/>sandbox, or Martin + preview"]
     C --> D["4 · Worker<br/>unit tests · local worker"]
     D --> E["5 · Full build<br/>hours — pre-flight first"]
     E --> F["6 · Check the full output<br/>same checks, all of Australia"]
@@ -77,7 +77,7 @@ start with `docker compose up`.
 | `http://localhost:3000/{source}` | TileJSON for a source |
 | `http://localhost:3000/{source}/{z}/{x}/{y}` | A tile — no version segment, no extension |
 | `http://localhost:8080` | MapLibre preview page (`./scripts/preview.sh`) |
-| `http://localhost:8787` | Tile worker, when run with `deploy-worker.sh --local` |
+| `http://localhost:8787` | Tile worker, when run by `sandbox.sh` or `deploy-worker.sh --local` |
 
 ---
 
@@ -87,6 +87,13 @@ Every generation script takes `--test`, which swaps the whole of Australia for a
 single 1°×1° DEM tile around Bright, Victoria (`S37/E146`): alpine terrain, good
 paragliding, plenty of relief to judge contours and hillshade against. It's
 configured in `scripts/test-config.sh`.
+
+The DEM pipelines need only the test tile, not the full 27 GB download. On a new
+machine, fetch just that tile; it builds the test VRTs too:
+
+```bash
+./scripts/download-copernicus-dem.sh --test # one tile (~44 MB), then build-vrts.sh --test
+```
 
 ```bash
 ./scripts/build-vrts.sh --test              # builds the -test VRTs (seconds)
@@ -216,15 +223,39 @@ with fields `elevation` and `ID`. There is no `is_major` field: see
 
 ## 3 · Look at it
 
+The quickest way to look at test output is the sandbox. It serves the test
+archives through the real worker code, the same path production uses:
+
+```bash
+./scripts/sandbox.sh              # worker on :8787, preview on :8080; Ctrl-C stops both
+./scripts/sandbox.sh --rebuild    # regenerate the test archives first
+```
+
+It builds any missing test archive (fetching only the test DEM tile if the full
+DEM isn't downloaded), resets the local worker's R2 emulation and loads every
+`tiles/*-test.pmtiles` into it, checks the worker serves exactly those, then prints
+a preview URL that opens on the test tile. The worker's log goes to
+`datasets/tmp/sandbox-worker.log`. Pick the `(worker)` options in the sidebar.
+
+> [!note] What the sandbox can't show
+> Local objects get single-part MD5 ETags and there's no edge cache, so multipart
+> versioning and caching across PoPs still need [[#4 · Worker|`--local-remote`]]
+> or [[#7 · Upload and verify on dev|dev]]. `--rebuild` matters after changing a
+> contour parameter: it clears the cached per-tile contours that a plain build
+> would reuse.
+
+To look at full builds, use Martin instead:
+
 ```bash
 docker compose restart martin     # after any new archive
 ./scripts/preview.sh              # http://localhost:8080
 ```
 
-The sidebar has fixed option groups: **Maps**, **Contours**, **Hillshade**,
-**Terrain** and **Stylesheets**. Each local layer has a full and a `-test` option. If
-`R2_PUBLIC_URL` is set, remote options load from that worker as well (see
-[[#7 · Upload and verify on dev]]). Details are in [[preview/PREVIEW]].
+The sidebar has option groups: **Maps**, **Contours**, **Hillshade**,
+**Terrain** and **Stylesheets**. Each Martin layer has a full and a `-test` option. If
+`R2_PUBLIC_URL` is set, the page also lists every archive that worker serves, read
+from its index (see [[#7 · Upload and verify on dev]]). Details are in
+[[preview/PREVIEW]].
 
 > [!note] Stylesheets show no squiggly tiles yet
 > They load `styles/*.json` as-is, and those point at `maps.tweed.nz`, which is
@@ -255,20 +286,21 @@ npm test              # vitest against the real tiles/*-test.pmtiles archives
 Both run automatically before `deploy-worker.sh dev` and `production`, which
 abort on failure.
 
-To run the worker itself locally, seed its R2 emulation with the test archives,
-then start it:
+To run the worker itself locally against the test archives, use the sandbox
+([[#3 · Look at it]]). It loads the archives into the R2 emulation and starts the
+worker, and you can query it directly while it runs:
 
 ```bash
-cd worker
-for a in base contours terrain; do
-  npx wrangler r2 object put squiggly-maps-v1/squiggly.v1.$a-test.pmtiles \
-    --file ../tiles/squiggly.v1.$a-test.pmtiles --local
-done
-cd .. && ./scripts/deploy-worker.sh --local     # http://localhost:8787
+./scripts/sandbox.sh
 
 curl -s http://localhost:8787/                                  # archive index
 curl -s http://localhost:8787/squiggly.v1.terrain-test.json     # TileJSON: check bounds + attribution
 ```
+
+`./scripts/deploy-worker.sh --local` starts the worker alone, against whatever the
+emulation already holds. It passes `--local-upstream localhost:8787`; without
+that, `wrangler dev --env dev` presents requests as arriving on `dev.tweed.nz`,
+and TileJSON would send clients to the real dev worker for tiles.
 
 `./scripts/deploy-worker.sh --local-remote` runs the same worker against the
 **real** bucket, read-only. It's the only local mode that exercises production
