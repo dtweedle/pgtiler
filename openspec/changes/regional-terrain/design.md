@@ -20,7 +20,7 @@ Facts about MapLibre the design relies on:
 
 **Non-Goals:**
 - 3D terrain. It needs one terrain source covering every region, so it waits until coverage is global.
-- Building the base map per region. The base map is global (see `global-basemap`); OpenFreeMap serves it meanwhile.
+- Building the base map per region. The base map is our own single archive, global once `global-basemap` lands and Australia-only until then. There is deliberately no third-party fallback: where our base map has no tiles, nothing is drawn.
 - A global fallback hillshade outside regions (candidates: AWS Terrain Tiles, Mapterhorn, a coarse build of our own).
 - Worker composition of many region archives into one source. Deferred until the region count makes per-region sources costly.
 
@@ -80,9 +80,9 @@ Where a rectangle edge crosses mountains, the drop to 0 draws a line in the hill
 ### 7. Names and the allowlist
 
 - Terrain archives are `squiggly.v1.terrain.<region>` and contour archives `squiggly.v1.contours.<region>`, for example `squiggly.v1.terrain.australia`. The `squiggly` prefix stays for now; a move to platform-neutral map names is expected later and is out of scope here.
-- Two small regions flagged as test replace `test-config.sh`. Their outputs are built like any other region's, and the upload skips test regions. They're sized for a build of a few minutes, and placed so the sandbox (`local-sandbox`) can check what one Bright tile can't:
-  - **`test-bright`, 2×2 tiles: 145–147°E, 38–36°S.** It includes Bright, Mt Buffalo and Mt Buller, and today's test tile (S37/E146). Four tiles have interior edges, so seams between DEM tiles show up. It is written as two overlapping rectangles, the whole 2×2 plus its eastern column, so the coverage file's merge step is exercised. If the merge fails, that column renders masked.
-  - **`test-kosciuszko`, 1×1 tile: 148–149°E, 37–36°S.** It includes Mt Kosciuszko, a `check-terrain` summit. It sits one tile column east of `test-bright`, so the mask has two separate holes with a strip of mask between them.
+- Two small regions flagged as test replace `test-config.sh`. Their outputs are built like any other region's, and the upload skips test regions. They're three DEM tiles in total, sized for a build of a few minutes, and placed so the sandbox can check what one Bright tile can't:
+  - **`test-bright`, 2×1 tiles: 146–147°E, 38–36°S** (S37/E146 and S38/E146). It includes Bright and Mt Buffalo, today's test tile, plus Mt Buller to the south. The two tiles share an edge along 37°S, so a seam between DEM tiles shows up. It is written as two overlapping rectangles, the whole 2×1 plus its northern cell again, so the coverage file's merge step is exercised. If the merge fails, that cell renders masked.
+  - **`test-kosciuszko`, 1×1 tile: 148–149°E, 37–36°S** (S37/E148). It includes Mt Kosciuszko, a `check-terrain` summit. It sits one tile column east of `test-bright`, so the mask has two separate holes with a strip of mask between them.
 - `ALLOWED_ARCHIVES` is generated from the regions config at deploy time rather than edited by hand.
 
 ### 8. Config format and scripting language
@@ -107,10 +107,18 @@ The contour pipeline keeps its shape: smooth each DEM tile, trace 20 m lines, cu
 
 Alternative considered: **`maplibre-contour`**, which traces contours in the browser from the terrain tiles we already serve. Every client is MapLibre GL JS, including the app, which runs it in a browser wrapper, so the plugin would have worked everywhere. It would have removed the contour pipeline and given contours wherever terrain exists. Rejected (decided 2026-11-15): contours should be rendered out, not derived from the terrain RGB tiles on the client. That decision also keeps tracing work off phones, keeps the smoothing pass we control, and keeps contours an ordinary vector source that styles and Maputnik already handle.
 
+### 11. The test base map is the Australia extract clipped to the test regions
+
+The base map's test build keeps reading the 882 MB Australia extract. Instead of the single Bright tile, it's clipped to the bounding box of all test regions: 146–149°E, 38–36°S, which takes in the gap column between them. So locally, too, terrain never shows without a base map underneath, and the sandbox shows the mask against real labels.
+
+The sandbox opens over this test base map, served by the local worker like the other test archives, and not over a third-party base map. Where it has no tiles, nothing is drawn, as in production. OpenFreeMap, ESRI and OpenTopoMap stay in the preview only as options you can pick for comparison. If the test base archive is missing, the sandbox builds it, downloading the Australia extract first if that's missing too.
+
+Alternative considered: a whole small country such as New Zealand (387 MB extract) as the base-map test area. Rejected: the Australia extract is only 882 MB, and clipping it to the test regions puts base map and terrain over the same ground, which NZ wouldn't.
+
 ## Risks / Trade-offs
 
 - [Many regions mean many sources and TileJSON fetches] → Acceptable to tens of regions; worker composition is the planned next step.
-- [OpenFreeMap has no SLA] → `global-basemap` replaces it with our own archive; the style only references one base-map URL, so switching is a one-line change.
+- [Until `global-basemap` lands, the base map covers only Australia] → The low-zoom world view shows Australia and nothing else, and a region elsewhere would have terrain over an empty background. Regions outside Australia are therefore only added after `global-basemap`. Nothing falls back to a third-party base map; that's a deliberate choice, so what the map shows is always our own tiles.
 - [The mask exists only in our style] → Anyone using the raw tiles sees no "no map here" signal. Acceptable, since we control the app.
 - [Encoding the outer box spends time on zero tiles] → Measure on the Himalaya region (253 cells in its box, 92 with data). If it matters, limit the encoder to tiles intersecting the rectangles.
 - [The flat-tile assumption is wrong and zero tiles shade visibly] → Fall back to deleting tiles outside the rectangles after encoding.
