@@ -11,7 +11,8 @@ Nothing in the product. The spike runs experiments against small hand-made input
 3. **Does the mask render as designed?** A translucent `fill-pattern` on a world polygon with holes: holes from merged overlapping rectangles, correct ring direction, no seam at ±180 with world copies, placed below the label layers so place names stay sharp, the edge line drawn from region outlines, and the fade-in between z4 and z5.
 4. **Does a region next to another one still look right?** Two terrain sources whose boxes overlap at low zoom, side by side: no visible seam, no darkening where they overlap.
 5. **How much does encoding zeros cost?** Build a small L-shaped test region two ways, as its outer box with zeros and as only its cells, and compare encoding time and archive size. Scale the ratio to the Himalaya draft (253 cells in its box, 92 with data) to decide whether the build needs limiting to the rectangles.
-6. **Do our styles work on OpenFreeMap's tiles?** The published style takes its base map from OpenFreeMap until `global-basemap` lands. Load `squiggly-outdoor` and `hams-outdoor` against OpenFreeMap and list any layer or field that differs from our Planetiler output.
+
+(An earlier draft also checked our styles against OpenFreeMap's tiles. That was dropped once the base map was decided to be our own archive or nothing, with no third-party fallback.)
 
 Results go into `regional-terrain/design.md`: each assumption is marked verified or wrong, and the design changes where an answer requires it. Anything that explains why the system is shaped as it is also goes into `docs/`, per the repo's documentation rules.
 
