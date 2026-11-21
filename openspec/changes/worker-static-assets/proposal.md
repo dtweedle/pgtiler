@@ -7,9 +7,9 @@ The worker treats every `/{name}.json` request as a TileJSON request for an arch
 - **The worker serves a fixed set of static assets from R2:** published styles, the coverage file, and sprite files (JSON index and PNG, at 1× and 2×).
 - **Assets live under paths that can't be mistaken for an archive's TileJSON**, such as a `/styles/` prefix. Existing tile and TileJSON URLs don't change.
 - **Only listed asset paths are servable.** The static route never serves arbitrary bucket objects, and in particular never a whole `.pmtiles` archive, which is far over Cloudflare's cacheable-object limit.
-- **Each asset type gets its own cache lifetime.** Styles and the coverage file change when a region is added, so they get a short lifetime like TileJSON's (minutes) with revalidation.
+- **Assets get TileJSON's cache policy:** a short lifetime (minutes) with revalidation, and no edge caching. Styles, the coverage file and sprites all change only when a region or the style is republished, and must reach clients as quickly as TileJSON does.
 - **Assets carry the same CORS headers as tiles**, so MapLibre can load them from any page.
-- **`upload-style.sh` uploads to the new paths**, and published styles reference the worker's URLs for the coverage file and sprite.
+- **`upload-style.sh` uploads the style under `styles/`**, where the worker serves it. The coverage file and sprite don't exist yet: `regional-terrain` generates them, uploads them to these paths and references them from the generated styles.
 
 ## Capabilities
 
