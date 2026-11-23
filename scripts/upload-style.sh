@@ -5,7 +5,9 @@ set -euo pipefail
 #
 # The style's source URLs point at the tile worker (scripts/deploy-worker.sh),
 # which serves TileJSON + individual tiles out of the PMTiles archives. This
-# script rewrites the host in those URLs to whatever R2_PUBLIC_URL is set to.
+# script rewrites the host in those URLs to whatever R2_PUBLIC_URL is set to,
+# and uploads to styles/ in the bucket, where the worker serves the style at
+# ${R2_PUBLIC_URL}/styles/squiggly-outdoor.json.
 #
 # Configuration (set in .env or export before running):
 #   R2_REMOTE      — rclone remote name (default: r2)
@@ -67,11 +69,12 @@ trap 'rm -f "$STYLE_OUT"' EXIT
 # Point the style's sources at the configured tile worker host
 sed "s|${STYLE_DEFAULT_HOST}|${R2_PUBLIC_URL%/}|g" "$STYLE_SRC" > "$STYLE_OUT"
 
-name="squiggly-outdoor.json"
+# The worker serves the object at the same path and sets its own type and
+# cache headers, so nothing else needs storing with it.
+name="styles/squiggly-outdoor.json"
 echo "  ↑ ${name}..."
 rclone copyto "$STYLE_OUT" "${R2_REMOTE}:${R2_BUCKET}/${name}" \
-    --header-upload "Content-Type: application/json" \
-    --header-upload "Cache-Control: public, max-age=3600"
+    --header-upload "Content-Type: application/json"
 echo "  ✓ ${name}"
 echo ""
 echo "════════════════════════════════════════════════════════════════════"

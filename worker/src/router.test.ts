@@ -59,6 +59,64 @@ describe("parseRoute", () => {
   });
 });
 
+describe("parseRoute: static assets", () => {
+  it("routes a style", () => {
+    expect(parseRoute("/styles/squiggly-outdoor.json")).toEqual({
+      kind: "asset",
+      key: "styles/squiggly-outdoor.json",
+      contentType: "application/json; charset=utf-8",
+    });
+  });
+
+  it("routes the coverage file", () => {
+    expect(parseRoute("/coverage.geojson")).toEqual({
+      kind: "asset",
+      key: "coverage.geojson",
+      contentType: "application/geo+json",
+    });
+  });
+
+  it("routes sprite sheets at 1x and 2x", () => {
+    expect(parseRoute("/sprites/squiggly.json")).toEqual({
+      kind: "asset",
+      key: "sprites/squiggly.json",
+      contentType: "application/json; charset=utf-8",
+    });
+    expect(parseRoute("/sprites/squiggly.png")).toMatchObject({ key: "sprites/squiggly.png", contentType: "image/png" });
+    expect(parseRoute("/sprites/squiggly@2x.json")).toMatchObject({ key: "sprites/squiggly@2x.json" });
+    expect(parseRoute("/sprites/squiggly@2x.png")).toMatchObject({
+      key: "sprites/squiggly@2x.png",
+      contentType: "image/png",
+    });
+  });
+
+  it("never reaches an archive or anything else in the bucket", () => {
+    for (const path of [
+      "/styles/squiggly.v1.terrain.pmtiles",
+      "/styles/x.geojson",
+      "/styles/nested/x.json",
+      "/sprites/x@3x.png",
+      "/sprites/x.svg",
+      "/coverage.json.geojson",
+      "/squiggly-outdoor.geojson",
+    ]) {
+      expect(parseRoute(path).kind, path).toBe("not-found");
+    }
+  });
+
+  it("rejects unsafe names without falling through to another route", () => {
+    for (const path of ["/styles/..evil.json", "/styles/a..b.json", "/sprites/.hidden.png", "/styles/-x.json"]) {
+      expect(parseRoute(path), path).toEqual({ kind: "not-found" });
+    }
+  });
+
+  it("leaves TileJSON and tile routes as they were", () => {
+    expect(parseRoute("/squiggly.v1.base.json")).toEqual({ kind: "tilejson", archive: "squiggly.v1.base" });
+    expect(parseRoute("/squiggly-outdoor.json")).toEqual({ kind: "tilejson", archive: "squiggly-outdoor" });
+    expect(parseRoute("/styles/8/234/151.mvt")).toMatchObject({ kind: "tile", archive: "styles" });
+  });
+});
+
 describe("isTileInBounds", () => {
   it("accepts valid coordinates", () => {
     expect(isTileInBounds(0, 0, 0)).toBe(true);

@@ -18,6 +18,9 @@
  *   GET /{archive}.json                        — TileJSON (hands out the current version)
  *   GET /{archive}/{version}/{z}/{x}/{y}.{ext} — a single tile, immutable
  *   GET /{archive}/{z}/{x}/{y}.{ext}           — unversioned tile, briefly cacheable
+ *   GET /styles/{name}.json                    — a published style   ┐ static assets, read whole
+ *   GET /coverage.geojson                      — the coverage file   │ from R2 objects of the same
+ *   GET /sprites/{name}{@2x}.{json,png}        — sprite sheets       ┘ name; cached like TileJSON
  *
  * This file does nothing but wire dependencies. The logic lives in
  * `handler.ts` and `services/`, which take those dependencies as arguments so
@@ -27,6 +30,7 @@
 import { loadConfig } from "./config";
 import { handleRequest, type Deps } from "./handler";
 import { ArchiveStore } from "./services/archive-store";
+import { AssetService } from "./services/asset-service";
 import { EdgeResponseCache } from "./services/tile-cache";
 import { TileService } from "./services/tile-service";
 import type { Env, ObjectStore } from "./types";
@@ -60,6 +64,7 @@ export default {
       config,
       store,
       tiles: new TileService(store, config),
+      assets: new AssetService(env.BUCKET as unknown as ObjectStore),
       cache: new EdgeResponseCache(caches.default, (p) => ctx.waitUntil(p)),
     };
 

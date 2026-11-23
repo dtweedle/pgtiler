@@ -6,6 +6,8 @@
  * patterns are easy to get subtly wrong.
  */
 
+import { isSafeName } from "./config";
+
 export type Route =
   | { kind: "index" }
   | { kind: "tilejson"; archive: string }
@@ -19,7 +21,24 @@ export type Route =
       y: number;
       ext: string;
     }
+  | {
+      kind: "asset";
+      /** The R2 key: the path without its leading slash. */
+      key: string;
+      contentType: string;
+    }
   | { kind: "not-found" };
+
+const JSON_TYPE = "application/json; charset=utf-8";
+const GEOJSON_TYPE = "application/geo+json";
+const PNG_TYPE = "image/png";
+
+/** `/styles/{name}.json` */
+const STYLE = /^\/styles\/([^/]+)\.json$/;
+/** `/coverage.geojson` */
+const COVERAGE = /^\/coverage\.geojson$/;
+/** `/sprites/{name}.{json,png}` and their `@2x` forms, as MapLibre requests them */
+const SPRITE = /^\/sprites\/([^/@]+)(@2x)?\.(json|png)$/;
 
 /** `/{archive}/{version}/{z}/{x}/{y}.{ext}` */
 const VERSIONED_TILE = /^\/([^/]+)\/([A-Za-z0-9]+)\/(\d+)\/(\d+)\/(\d+)\.([a-z]+)$/;
@@ -30,6 +49,11 @@ const TILEJSON = /^\/([^/]+)\.json$/;
 
 export function parseRoute(pathname: string): Route {
   if (pathname === "/" || pathname === "") return { kind: "index" };
+
+  // Assets first, for readability only: none of their shapes can match a tile
+  // or TileJSON route (two segments, or a `.geojson` that doesn't end in `.json`).
+  const asset = parseAsset(pathname);
+  if (asset) return asset;
 
   // Checked first: a version code and a zoom are both digit-only, so the two
   // tile patterns are told apart by segment count, not by content.
@@ -63,6 +87,32 @@ export function parseRoute(pathname: string): Route {
   if (tilejson) return { kind: "tilejson", archive: tilejson[1] };
 
   return { kind: "not-found" };
+}
+
+/**
+ * A static asset path, its R2 key and type — or null if the path isn't one of
+ * the asset shapes. A shape with an unsafe name is not-found outright, so it
+ * never reaches storage or another route.
+ */
+function parseAsset(pathname: string): Route | null {
+  if (COVERAGE.test(pathname)) {
+    return { kind: "asset", key: "coverage.geojson", contentType: GEOJSON_TYPE };
+  }
+
+  const style = pathname.match(STYLE);
+  if (style) {
+    if (!isSafeName(style[1])) return { kind: "not-found" };
+    return { kind: "asset", key: pathname.slice(1), contentType: JSON_TYPE };
+  }
+
+  const sprite = pathname.match(SPRITE);
+  if (sprite) {
+    if (!isSafeName(sprite[1])) return { kind: "not-found" };
+    const contentType = sprite[3] === "png" ? PNG_TYPE : JSON_TYPE;
+    return { kind: "asset", key: pathname.slice(1), contentType };
+  }
+
+  return null;
 }
 
 /** Whether z/x/y name a tile that can exist at all. */

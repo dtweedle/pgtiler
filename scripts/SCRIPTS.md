@@ -19,7 +19,7 @@ Shell scripts for downloading data, generating tiles, and running local services
 | `sandbox.sh` | The test area, served the way production serves it. Builds any missing test archive (fetching only the test DEM tile if needed), resets the local worker's R2 emulation and loads the `-test` archives into it, then runs the worker on :8787 and the preview on :8080 against it. Ctrl-C stops both. `--rebuild` clears the cached test intermediates and regenerates the archives |
 | `upload-tiles.sh` | Uploads every non-test `squiggly.v1.*.pmtiles` in `tiles/` to the R2 bucket via rclone, in 64 MB parts |
 | `deploy-worker.sh` | Deploys the Cloudflare Worker in `worker/` that serves tiles from those archives, after its typecheck and tests pass. Takes `dev` \| `production` \| `--local` \| `--local-remote`; arguments after the local modes go to `wrangler dev`. Production has no hostname yet (see [worker/README.md](../worker/README.md#custom-domain)) |
-| `upload-style.sh` | Uploads `styles/squiggly-outdoor.json` to R2 with its source URLs rewritten to `R2_PUBLIC_URL` |
+| `upload-style.sh` | Uploads `styles/squiggly-outdoor.json` to `styles/squiggly-outdoor.json` in R2, with its source URLs rewritten to `R2_PUBLIC_URL`. The worker serves it at `{R2_PUBLIC_URL}/styles/squiggly-outdoor.json` |
 
 ## Running order
 

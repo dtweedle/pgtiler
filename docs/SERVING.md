@@ -12,7 +12,7 @@ related:
   - "[[GENERATION]]"
   - "[[GLOSSARY]]"
   - "[[worker/README]]"
-updated: 2026-10-23
+updated: 2026-11-23
 ---
 
 # Serving
@@ -157,6 +157,15 @@ cache behaviour, not on the format — see [[CACHING#Why the old design failed]]
 | `GET /{archive}.json` | TileJSON — the indirection point |
 | `GET /{archive}/{version}/{z}/{x}/{y}.{ext}` | One tile, `immutable` |
 | `GET /{archive}/{z}/{x}/{y}.{ext}` | Unversioned; served, briefly cacheable |
+| `GET /styles/{name}.json` | A published style |
+| `GET /coverage.geojson` | The coverage file |
+| `GET /sprites/{name}{@2x}.{json,png}` | Sprite sheets |
+
+The last three are static assets: the R2 object at the same key, read whole.
+Nothing else in the bucket is reachable through them, and they can't collide with
+the archive routes: a style path has two segments, while TileJSON has one. They
+follow TileJSON's cache rules rather than tiles'. See
+[[CACHING#Layer 2 — The Cloudflare edge|CACHING]].
 
 ```
 https://maps.tweed.nz/squiggly.v1.base/f1c266e469/8/234/151.mvt
@@ -223,11 +232,22 @@ Terrain appears twice deliberately: once feeding the `hillshade` layer (shaded
 relief drawn into the map) and once feeding the top-level `terrain` block (3D
 elevation of the whole scene). Same archive, two consumers.
 
-`upload-style.sh` rewrites the host in these URLs to `R2_PUBLIC_URL` on upload,
-so the same style file serves dev and production. It can't serve local Martin,
-whose URLs have a different shape, shown next. The preview's Stylesheets options
-load the files unrewritten, pointing at `maps.tweed.nz`, so they show no squiggly
-tiles until that host moves to the worker.
+`upload-style.sh` rewrites the host in these URLs to `R2_PUBLIC_URL` and uploads
+the result to `styles/squiggly-outdoor.json` in the bucket, where the worker serves
+it at `{R2_PUBLIC_URL}/styles/squiggly-outdoor.json`. That's the URL clients load
+the style from, so the style, its TileJSON and its tiles all come from one host.
+The same style file serves dev and production. It can't serve local Martin, whose
+URLs have a different shape, shown next. The preview's Stylesheets options load
+the files unrewritten, pointing at `maps.tweed.nz`, so they show no squiggly tiles
+until that host moves to the worker.
+
+> [!warning] The old root style URL stops working when the domain moves
+> Before the worker existed, the style was uploaded to the bucket root and
+> loaded from `https://maps.tweed.nz/squiggly-outdoor.json`, served by the
+> bucket's public URL. Once `maps.tweed.nz` points at the worker, that path
+> parses as TileJSON for an archive called `squiggly-outdoor` and 404s. Clients
+> switch to `/styles/squiggly-outdoor.json` as part of the domain move; see
+> [[worker/README#Custom domain]].
 
 Against local Martin the same pattern takes XYZ URLs directly, since Martin has
 no version segment:

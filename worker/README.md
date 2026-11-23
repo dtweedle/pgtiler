@@ -46,8 +46,19 @@ map load, and hands out the current version. So a redeploy propagates in minutes
 | `GET /{archive}.json` | TileJSON — hands out the current version (5 min cache) |
 | `GET /{archive}/{version}/{z}/{x}/{y}.{ext}` | A single tile, cached `immutable` for a year |
 | `GET /{archive}/{z}/{x}/{y}.{ext}` | Unversioned; served, but only 60s cacheable |
+| `GET /styles/{name}.json` | A published style (5 min cache, like TileJSON) |
+| `GET /coverage.geojson` | The coverage file: the world with a hole per region |
+| `GET /sprites/{name}.{json,png}`, `…@2x.{json,png}` | Sprite sheets, as MapLibre requests them for `"sprite": "{host}/sprites/{name}"` |
 
 `{archive}` is the object name without `.pmtiles` — e.g. `squiggly.v1.base`.
+
+The three asset routes read the whole R2 object at the same key (`styles/…`,
+`coverage.geojson`, `sprites/…`) and nothing else in the bucket: only those path
+shapes, names limited to letters, digits, `.`, `_` and `-`, and never a
+`.pmtiles`. They're cached like TileJSON, not like tiles: `max-age=300`,
+revalidated by ETag (`304`), and never written to the edge cache, because a
+republished style or coverage file has to reach clients within minutes. A missing
+asset is a `404` with `no-store`, so uploading it takes effect at once.
 `{ext}` must match the archive's tile type: `.mvt` for vector, `.png` for the
 terrain DEM. Tile bytes are served **uncompressed** — see Compression below. A tile that isn't in the archive returns `204`, which is cached too.
 
@@ -190,11 +201,20 @@ Check the deployed triggers, not just the config, when a hostname surprises you.
 `maps.tweed.nz` currently resolves to the R2 bucket's public domain. To move it
 to the worker:
 
-1. Cloudflare dashboard → R2 → `squiggly-maps-v1` → Settings → **remove** the
+1. `R2_PUBLIC_URL=https://maps.tweed.nz ./scripts/upload-style.sh` — puts the
+   style at `styles/squiggly-outdoor.json` in the bucket, where the worker will
+   serve it.
+2. Cloudflare dashboard → R2 → `squiggly-maps-v1` → Settings → **remove** the
    `maps.tweed.nz` custom domain (and disable public access — the worker reads
    through its R2 binding, the bucket does not need to be public).
-2. Uncomment the `[[env.production.routes]]` block in `wrangler.toml`.
-3. `./scripts/deploy-worker.sh production`
+3. Uncomment the `[[env.production.routes]]` block in `wrangler.toml`.
+4. `./scripts/deploy-worker.sh production`
+5. Switch clients to `https://maps.tweed.nz/styles/squiggly-outdoor.json`. The old
+   bucket-root URL, `/squiggly-outdoor.json`, now parses as TileJSON for an
+   archive called `squiggly-outdoor` and 404s.
+6. Delete the root `squiggly-outdoor.json` object from the bucket
+   (`rclone deletefile r2:squiggly-maps-v1/squiggly-outdoor.json`), once nothing
+   loads it.
 
 Until then the production worker isn't reachable at all: `workers_dev` is off
 and it has no route. Only dev serves tiles. `styles/*.json` and `.env`'s

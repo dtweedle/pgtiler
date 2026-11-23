@@ -11,7 +11,7 @@ related:
   - "[[GENERATION]]"
   - "[[GLOSSARY]]"
   - "[[worker/README]]"
-updated: 2026-10-23
+updated: 2026-11-23
 ---
 
 # Caching
@@ -81,6 +81,13 @@ Three consequences:
 - **TileJSON is never written here.** `handleTileJson` doesn't call `cache.put`.
   That's deliberate — TileJSON is the mechanism by which a redeploy reaches
   clients, so it should stay as close to R2 as possible.
+- **Neither are static assets** (styles, the coverage file, sprites). They play
+  the same role as TileJSON: they change only when someone republishes them, and
+  then they must reach clients within minutes. So `handleAsset` reads the R2
+  object on every request, sends TileJSON's `max-age=300,
+  stale-while-revalidate=3600` with the object's ETag, and answers a matching
+  `If-None-Match` with `304`. The cost is one small R2 read per browser-cache
+  miss, once per map load.
 - **Cache API storage is per-PoP.** A tile warmed in Sydney is a miss in Perth.
   R2 read volume scales with (unique tiles × PoPs receiving traffic), not unique
   tiles.

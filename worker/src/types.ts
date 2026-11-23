@@ -42,7 +42,8 @@ export interface StoredObjectBody extends StoredObjectMeta {
 }
 
 export interface GetOptions {
-  range: { offset: number; length: number };
+  /** Omitted for a whole-object read (static assets); archives are always ranged. */
+  range?: { offset: number; length: number };
   /** Fail the read unless the object still has this ETag. */
   onlyIf?: { etagMatches: string };
 }
@@ -55,7 +56,7 @@ export interface GetOptions {
  */
 export interface ObjectStore {
   head(key: string): Promise<StoredObjectMeta | null>;
-  get(key: string, options: GetOptions): Promise<StoredObjectMeta | StoredObjectBody | null>;
+  get(key: string, options?: GetOptions): Promise<StoredObjectMeta | StoredObjectBody | null>;
   list(options: { limit: number }): Promise<{ objects: { key: string }[] }>;
 }
 

@@ -8,6 +8,7 @@
 import { isArchiveAllowed } from "./config";
 import { isTileInBounds, parseRoute } from "./router";
 import type { ArchiveStore } from "./services/archive-store";
+import type { AssetService } from "./services/asset-service";
 import type { TileService } from "./services/tile-service";
 import { ArchiveNotFound, type Config, type ResponseCache, type TileResult } from "./types";
 import { baseHeaders, errorResponse, jsonResponse, preflightResponse } from "./utils/http";
@@ -16,6 +17,7 @@ export interface Deps {
   config: Config;
   store: ArchiveStore;
   tiles: TileService;
+  assets: AssetService;
   cache: ResponseCache;
 }
 
@@ -33,6 +35,15 @@ export async function handleRequest(request: Request, deps: Deps): Promise<Respo
 
   if (route.kind === "not-found") return errorResponse(config, 404, "Not found");
   if (route.kind === "index") return handleIndex(deps, url.origin);
+  if (route.kind === "asset") {
+    try {
+      return await handleAsset(deps, request, route);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      console.error(`${path}: ${message}`);
+      return errorResponse(config, 500, message);
+    }
+  }
 
   if (!isArchiveAllowed(config, route.archive)) {
     return errorResponse(config, 404, `Unknown archive '${route.archive}'`);
@@ -78,6 +89,35 @@ async function handleTileJson(deps: Deps, archive: string, origin: string): Prom
   headers.set("Cache-Control", deps.config.tileJsonCacheControl);
   headers.set("ETag", `"${result.etag}"`);
   return new Response(JSON.stringify(result.tilejson, null, 2), { status: 200, headers });
+}
+
+/**
+ * A style, the coverage file or a sprite sheet.
+ *
+ * Cached like TileJSON, not like tiles: these change when someone republishes
+ * them and must reach clients within minutes, so they get the short TileJSON
+ * lifetime, revalidate by ETag, and are never written to the edge cache.
+ */
+async function handleAsset(
+  deps: Deps,
+  request: Request,
+  route: Extract<ReturnType<typeof parseRoute>, { kind: "asset" }>,
+): Promise<Response> {
+  const { config } = deps;
+  const asset = await deps.assets.get(route.key);
+  if (!asset) return errorResponse(config, 404, `No such asset '${route.key}'`);
+
+  const etag = `"${asset.etag}"`;
+  const headers = baseHeaders(config);
+  headers.set("Cache-Control", config.tileJsonCacheControl);
+  headers.set("ETag", etag);
+
+  if (request.headers.get("If-None-Match") === etag) {
+    return new Response(null, { status: 304, headers });
+  }
+
+  headers.set("Content-Type", route.contentType);
+  return new Response(asset.body, { status: 200, headers });
 }
 
 async function handleTile(

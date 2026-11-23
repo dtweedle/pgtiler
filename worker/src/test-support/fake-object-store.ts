@@ -48,12 +48,13 @@ export class FakeObjectStore implements ObjectStore {
 
   async get(
     key: string,
-    options: GetOptions,
+    options: GetOptions = {},
   ): Promise<StoredObjectMeta | StoredObjectBody | null> {
     const entry = this.objects.get(key);
     if (!entry) return null;
 
-    const { offset, length } = options.range;
+    // No range means the whole object, as R2Bucket.get(key) does.
+    const { offset, length } = options.range ?? { offset: 0, length: entry.bytes.length };
     this.reads.push({ key, offset, length });
 
     // R2 signals a failed precondition by returning metadata with no body.

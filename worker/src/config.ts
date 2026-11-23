@@ -43,6 +43,15 @@ export function loadConfig(env: Env): Config {
 }
 
 /**
+ * Whether a name from a URL is safe to turn into a bucket key: letters, digits,
+ * `.`, `_` and `-`, starting with a letter or digit, and no `..`. Archive and
+ * asset names share this rule; it's what keeps a request inside the bucket.
+ */
+export function isSafeName(name: string): boolean {
+  return /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name) && !name.includes("..");
+}
+
+/**
  * Whether an archive may be served.
  *
  * The character check comes first and is the security-relevant half: it keeps a
@@ -50,7 +59,7 @@ export function loadConfig(env: Env): Config {
  * empty `ALLOWED_ARCHIVES` means "anything in the bucket".
  */
 export function isArchiveAllowed(config: Config, archive: string): boolean {
-  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(archive) || archive.includes("..")) return false;
+  if (!isSafeName(archive)) return false;
   if (config.allowedArchives.length === 0) return true;
   return config.allowedArchives.includes(archive);
 }

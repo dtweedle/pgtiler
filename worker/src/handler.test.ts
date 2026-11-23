@@ -10,6 +10,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { loadConfig } from "./config";
 import { handleRequest, type Deps } from "./handler";
 import { ArchiveStore } from "./services/archive-store";
+import { AssetService } from "./services/asset-service";
 import { MemoryResponseCache } from "./services/tile-cache";
 import { TileService } from "./services/tile-service";
 import { readArchive } from "./test-support/archives";
@@ -34,7 +35,13 @@ function setup(envOverrides: Partial<Env> = {}) {
   const store = new ArchiveStore(objects, config.archiveTtlMs, new FakeClock());
   const cache = new MemoryResponseCache();
 
-  const deps: Deps = { config, store, tiles: new TileService(store, config), cache };
+  const deps: Deps = {
+    config,
+    store,
+    tiles: new TileService(store, config),
+    assets: new AssetService(objects),
+    cache,
+  };
   const get = (path: string, init?: RequestInit) =>
     handleRequest(new Request(`${ORIGIN}${path}`, init), deps);
 
@@ -168,6 +175,79 @@ describe("edge cache", () => {
 
     await get(`/base/${V}/${PRESENT}.mvt`);
     expect(objects.reads).toHaveLength(readsAfterFirst);
+  });
+});
+
+describe("static assets", () => {
+  const STYLE = '{"version":8,"sources":{}}';
+  const STYLE_ETAG = "5715e7a91e";
+
+  function withStyle(envOverrides: Partial<Env> = {}) {
+    const ctx = setup(envOverrides);
+    ctx.objects.put("styles/squiggly-outdoor.json", new TextEncoder().encode(STYLE), STYLE_ETAG);
+    return ctx;
+  }
+
+  it("serves a style with its type, TileJSON's cache lifetime, ETag and CORS", async () => {
+    const res = await withStyle({ CORS_ORIGIN: "https://app.example.com" }).get("/styles/squiggly-outdoor.json");
+
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe(STYLE);
+    expect(res.headers.get("Content-Type")).toBe("application/json; charset=utf-8");
+    expect(res.headers.get("Cache-Control")).toBe("public, max-age=300, stale-while-revalidate=3600");
+    expect(res.headers.get("ETag")).toBe(`"${STYLE_ETAG}"`);
+    expect(res.headers.get("Access-Control-Allow-Origin")).toBe("https://app.example.com");
+  });
+
+  it("types sprite images and the coverage file by extension", async () => {
+    const ctx = setup();
+    ctx.objects.put("sprites/squiggly@2x.png", new Uint8Array([137, 80, 78, 71]), "png-etag");
+    ctx.objects.put("coverage.geojson", new TextEncoder().encode("{}"), "cov-etag");
+
+    expect((await ctx.get("/sprites/squiggly@2x.png")).headers.get("Content-Type")).toBe("image/png");
+    expect((await ctx.get("/coverage.geojson")).headers.get("Content-Type")).toBe("application/geo+json");
+  });
+
+  it("304s a matching If-None-Match", async () => {
+    const res = await withStyle().get("/styles/squiggly-outdoor.json", {
+      headers: { "If-None-Match": `"${STYLE_ETAG}"` },
+    });
+
+    expect(res.status).toBe(304);
+    expect(await res.text()).toBe("");
+    expect(res.headers.get("ETag")).toBe(`"${STYLE_ETAG}"`);
+  });
+
+  it("404s a missing asset without caching the answer", async () => {
+    const res = await setup().get("/coverage.geojson");
+
+    expect(res.status).toBe(404);
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+  });
+
+  it("never writes an asset to the edge cache", async () => {
+    const { get, cache } = withStyle();
+    await get("/styles/squiggly-outdoor.json");
+
+    expect(cache.entries.size).toBe(0);
+  });
+
+  it("serves a re-uploaded style on the next request", async () => {
+    const ctx = withStyle();
+    await ctx.get("/styles/squiggly-outdoor.json");
+    ctx.objects.replace("styles/squiggly-outdoor.json", new TextEncoder().encode('{"version":8}'), "new-etag");
+
+    const res = await ctx.get("/styles/squiggly-outdoor.json");
+    expect(await res.text()).toBe('{"version":8}');
+    expect(res.headers.get("ETag")).toBe('"new-etag"');
+  });
+
+  it("doesn't read storage for an unsafe or unknown asset path", async () => {
+    const { get, objects } = withStyle();
+    for (const path of ["/styles/..evil.json", "/styles/x.pmtiles", "/sprites/x@3x.png"]) {
+      expect((await get(path)).status, path).toBe(404);
+    }
+    expect(objects.reads).toEqual([]);
   });
 });
 
