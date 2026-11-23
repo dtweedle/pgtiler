@@ -65,7 +65,8 @@ The file holds two kinds of feature: the mask polygon, and one outline feature p
 - Rings follow RFC 7946: outer ring counter-clockwise, holes clockwise.
 - The outer ring spans -180..180 and -85.0511..85.0511, the Web Mercator limit.
 - The edge line is drawn from the region outlines, not from the mask polygon. The mask's outer ring would otherwise draw a line down the antimeridian. The outlines are also what the app tests points against.
-- A region crossing the antimeridian is split into two holes. None is planned; mainland NZ is 166–179°E.
+- A region crossing the antimeridian is split into two holes. None is planned; mainland NZ is 166–179°E. Rectangles themselves must have west < east, so a crossing region is written as two rectangles.
+- Two files are generated: the production coverage from the non-test regions, and the test coverage from the test regions only, for the sandbox. Each is published as `coverage.geojson` in its own bucket (the real one, or the sandbox's local one), so a test region never appears in production coverage.
 
 ### 6. Terrain build per region: encode the outer box, zero outside the rectangles
 
@@ -83,11 +84,12 @@ Where a rectangle edge crosses mountains, the drop to 0 draws a line in the hill
 - Two small regions flagged as test replace `test-config.sh`. Their outputs are built like any other region's, and the upload skips test regions. They're three DEM tiles in total, sized for a build of a few minutes, and placed so the sandbox can check what one Bright tile can't:
   - **`test-bright`, 2×1 tiles: 146–147°E, 38–36°S** (S37/E146 and S38/E146). It includes Bright and Mt Buffalo, today's test tile, plus Mt Buller to the south. The two tiles share an edge along 37°S, so a seam between DEM tiles shows up. It is written as two overlapping rectangles, the whole 2×1 plus its northern cell again, so the coverage file's merge step is exercised. If the merge fails, that cell renders masked.
   - **`test-kosciuszko`, 1×1 tile: 148–149°E, 37–36°S** (S37/E148). It includes Mt Kosciuszko, a `check-terrain` summit. It sits one tile column east of `test-bright`, so the mask has two separate holes with a strip of mask between them.
-- `ALLOWED_ARCHIVES` is generated from the regions config at deploy time rather than edited by hand.
+- `ALLOWED_ARCHIVES` is generated from the regions config at deploy time rather than edited by hand: the base archive, the test base archive, and every region's terrain and contour archives, test regions included (they're harmless in production, where they're never uploaded).
+- Test-region archive names don't end in `-test`, so the upload stops matching names and skips archives of regions flagged `test`, plus `squiggly.v1.base-test`.
 
 ### 8. Config format and scripting language
 
-The config is a YAML file in the repo. Each region has an id, a display name, its rectangles, its spot heights and sea points for checking, and an optional test flag.
+The config is `regions.yaml` at the repo root. Each region has a kebab-case id, a display name, its rectangles as `[west, south, east, north]` in whole degrees, its spot heights and sea points for checking, and an optional test flag. It's validated before anything is built.
 
 New scripting is TypeScript, not Python. A small TypeScript helper reads the YAML and prints what each shell script needs: DEM tile names, the outer box, the VRT and archive names. The same code generates `coverage.geojson`, the styles and the worker allowlist.
 
@@ -99,7 +101,7 @@ Alternative considered: JSON with a Python helper, which needs no dependency. Re
 
 ### 9. Where the coverage file and sprite are served
 
-They are served through the worker by `worker-static-assets`, with short cache lifetimes like TileJSON's, so adding a region updates the mask within minutes. Until then they go where the style goes today: the bucket's public URL.
+They're served through the worker's asset routes from `worker-static-assets`, which lands first: `/coverage.geojson` and `/sprites/squiggly{@2x}.{json,png}`, with TileJSON's short cache lifetime, so adding a region updates the mask within minutes.
 
 ### 10. Contours stay pre-rendered vector tiles, one archive per region
 
@@ -114,6 +116,23 @@ The base map's test build keeps reading the 882 MB Australia extract. Instead of
 The sandbox opens over this test base map, served by the local worker like the other test archives, and not over a third-party base map. Where it has no tiles, nothing is drawn, as in production. OpenFreeMap, ESRI and OpenTopoMap stay in the preview only as options you can pick for comparison. If the test base archive is missing, the sandbox builds it, downloading the Australia extract first if that's missing too.
 
 Alternative considered: a whole small country such as New Zealand (387 MB extract) as the base-map test area. Rejected: the Australia extract is only 882 MB, and clipping it to the test regions puts base map and terrain over the same ground, which NZ wouldn't.
+
+### 12. Selecting regions, and where generated files go
+
+Every script that builds per region takes the same selection:
+- `--region <id>` for one region;
+- `--test` for all test regions;
+- no flag for all production regions.
+
+`--test` keeps its meaning for the operator ("build the small test area"), and the sandbox uses it.
+
+Generated files (styles, coverage, sprite) are written to `build/production/` and `build/test/`, mirroring the paths the worker serves them from, and are never committed:
+- **Production** style sources point at `R2_PUBLIC_URL`.
+- **Test** style sources point at the sandbox's local worker, `http://localhost:8787`.
+
+The sandbox regenerates `build/test/` on every start and loads it into the local bucket. The preview's Stylesheets options then read the generated styles from the worker rather than the templates in `styles/`, which are no longer loadable as they stand.
+
+The style templates are `styles/squiggly-outdoor.json` and `styles/hams-outdoor.json`. A template names its base, terrain and contour sources as today. The generator repeats every layer that reads the terrain or contour source once per region, against that region's archive, and inserts the mask layers below the first label layer. Only `squiggly-outdoor` is published, as now.
 
 ## Risks / Trade-offs
 
@@ -136,10 +155,12 @@ Rollback: republish the previous style; the old archives stay served until step 
 
 ## Open Questions
 
-- The final Himalaya–Karakoram rectangles. The draft has R1–R5 and 92 tiles; still to decide are Darjeeling, Hunza and whether to keep the eastern end beyond Bhutan.
-- The mask image and its final opacity and fade-in zoom.
-- New Zealand's rectangles. A single box (166–179°E, 48–34°S) is the obvious start.
-- Contour density in steep terrain:
-  - Set a minimum zoom on each line at build time: 100 m index lines from z8, 20 m lines from z11, matching what the Hams Outdoor style already shows. This should shrink the z8–10 tiles a lot.
-  - If that isn't enough, allow a coarser contour interval per region, such as 40 m or 50 m for the Himalaya.
-  - Decide after measuring archive and tile sizes on one Bir tile.
+- The mask image and its final opacity and fade-in zoom. The change ships a placeholder pattern; these are style values, tunable later without a rebuild.
+
+Moved to the follow-up region changes, after `global-basemap`:
+- **New Zealand's rectangles.** A single box (166–179°E, 48–34°S) is the obvious start.
+- **The Himalaya–Karakoram rectangles.** The draft has R1–R5 and 92 tiles; still to decide are Darjeeling, Hunza and whether to keep the eastern end beyond Bhutan.
+- **Contour density in steep terrain:**
+  - Set a minimum zoom on each line at build time: 100 m index lines from z8, 20 m lines from z11, matching what the Hams Outdoor style already shows.
+  - If that isn't enough, allow a coarser contour interval per region, such as 40 m or 50 m.
+  - Decide after measuring one Bir tile.
