@@ -81,11 +81,11 @@ Where a rectangle edge crosses mountains, the drop to 0 draws a line in the hill
 ### 7. Names and the allowlist
 
 - Terrain archives are `squiggly.v1.terrain.<region>` and contour archives `squiggly.v1.contours.<region>`, for example `squiggly.v1.terrain.australia`. The `squiggly` prefix stays for now; a move to platform-neutral map names is expected later and is out of scope here.
-- Two small regions flagged as test replace `test-config.sh`. Their outputs are built like any other region's, and the upload skips test regions. They're three DEM tiles in total, sized for a build of a few minutes, and placed so the sandbox can check what one Bright tile can't:
+- Two small regions flagged as test replace `test-config.sh`. Their outputs are built like any other region's, and are published to dev only, never to production (see `separate-dev-environment`). They're three DEM tiles in total, sized for a build of a few minutes, and placed so the sandbox can check what one Bright tile can't:
   - **`test-bright`, 2×1 tiles: 146–147°E, 38–36°S** (S37/E146 and S38/E146). It includes Bright and Mt Buffalo, today's test tile, plus Mt Buller to the south. The two tiles share an edge along 37°S, so a seam between DEM tiles shows up. It is written as two overlapping rectangles, the whole 2×1 plus its northern cell again, so the coverage file's merge step is exercised. If the merge fails, that cell renders masked.
   - **`test-kosciuszko`, 1×1 tile: 148–149°E, 37–36°S** (S37/E148). It includes Mt Kosciuszko, a `check-terrain` summit. It sits one tile column east of `test-bright`, so the mask has two separate holes with a strip of mask between them.
 - `ALLOWED_ARCHIVES` is generated from the regions config at deploy time rather than edited by hand: the base archive, the test base archive, and every region's terrain and contour archives, test regions included (they're harmless in production, where they're never uploaded).
-- Test-region archive names don't end in `-test`, so the upload stops matching names and skips archives of regions flagged `test`, plus `squiggly.v1.base-test`.
+- Test-region archive names don't end in `-test`, so the upload stops matching names: a production upload skips archives of regions flagged `test` plus `squiggly.v1.base-test`, and a dev upload sends exactly those.
 
 ### 8. Config format and scripting language
 
@@ -126,9 +126,10 @@ Every script that builds per region takes the same selection:
 
 `--test` keeps its meaning for the operator ("build the small test area"), and the sandbox uses it.
 
-Generated files (styles, coverage, sprite) are written to `build/production/` and `build/test/`, mirroring the paths the worker serves them from, and are never committed:
-- **Production** style sources point at `R2_PUBLIC_URL`.
-- **Test** style sources point at the sandbox's local worker, `http://localhost:8787`.
+Generated files (styles, coverage, sprite) are written to `build/<set>/`, mirroring the paths the worker serves them from, and are never committed. There's one set per place they're served from (see `separate-dev-environment`):
+- **`build/production/`:** the production regions, with sources on `PRODUCTION_URL`.
+- **`build/dev/`:** the test regions, with sources on `DEV_URL`. Dev holds the same test data as the sandbox.
+- **`build/test/`:** the test regions, with sources on the sandbox's local worker, `http://localhost:8787`.
 
 The sandbox regenerates `build/test/` on every start and loads it into the local bucket. The preview's Stylesheets options then read the generated styles from the worker rather than the templates in `styles/`, which are no longer loadable as they stand.
 

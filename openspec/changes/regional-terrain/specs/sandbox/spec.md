@@ -46,13 +46,17 @@ Each of `download-copernicus-dem.sh`, `build-vrts.sh`, `generate-osm-tiles.sh`, 
 - **WHEN** the operator runs `./scripts/generate-terrain-tiles.sh --test`
 - **THEN** it builds the test regions' terrain archives, not a production region's
 
-### Requirement: Test outputs are never published
-The archive upload SHALL skip the archives of every region flagged `test` and `squiggly.v1.base-test`, whatever else is in `tiles/`.
+### Requirement: Test outputs are published to dev only
+The test archives (those of every region flagged `test`, and `squiggly.v1.base-test`) SHALL be published only by `./scripts/upload-tiles.sh dev`, to the dev bucket. A production upload SHALL skip them, whatever else is in `tiles/`, recognising them by the regions config's test flag rather than by name.
 
 #### Scenario: Upload with test archives present
 - **GIVEN** `tiles/` holds `squiggly.v1.terrain.australia`, `squiggly.v1.terrain.test-bright` and `squiggly.v1.base-test`
-- **WHEN** the operator runs `./scripts/upload-tiles.sh`
+- **WHEN** the operator runs `./scripts/upload-tiles.sh production`
 - **THEN** only `squiggly.v1.terrain.australia` is uploaded
+
+#### Scenario: Publishing the test data
+- **WHEN** the operator runs `./scripts/upload-tiles.sh dev`
+- **THEN** exactly the test regions' archives and `squiggly.v1.base-test` are uploaded, to the dev bucket
 
 ### Requirement: Test outputs are built only when missing
 The sandbox SHALL build any test archive missing from `tiles/` (the test regions' terrain and contours, and the test base map) by running the existing generation scripts in test mode, and SHALL reuse test archives that already exist. The generated test set in `build/test/` is regenerated on every start, since it takes seconds.
@@ -109,7 +113,7 @@ When pointed at a worker, the preview SHALL build its worker options from that w
 
 #### Scenario: Pointed at dev
 - **WHEN** the preview is started with `R2_PUBLIC_URL=https://dev.tweed.nz`
-- **THEN** it offers the archives the dev worker serves
+- **THEN** it offers the archives the dev worker serves: the same test archives as the sandbox
 
 #### Scenario: Worker unreachable
 - **WHEN** the worker's index cannot be fetched

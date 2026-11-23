@@ -1,11 +1,19 @@
 ## ADDED Requirements
 
 ### Requirement: Styles are generated from templates and the regions config
-`styles/squiggly-outdoor.json` and `styles/hams-outdoor.json` SHALL be templates. A generator SHALL write a production set (non-test regions, sources on `R2_PUBLIC_URL`) to `build/production/` and a test set (test regions, sources on `http://localhost:8787`) to `build/test/`. Each set holds the styles, the coverage file and the sprite, at the paths the worker serves them from.
+`styles/squiggly-outdoor.json` and `styles/hams-outdoor.json` SHALL be templates. A generator SHALL write three sets, each holding the styles, the coverage file and the sprite at the paths the worker serves them from:
+- a production set (non-test regions, sources on `PRODUCTION_URL`) to `build/production/`;
+- a dev set (test regions, sources on `DEV_URL`) to `build/dev/`;
+- a local set (test regions, sources on `http://localhost:8787`) to `build/test/`, for the sandbox.
 
 #### Scenario: Test set
-- **WHEN** the generator runs for the test regions
+- **WHEN** the generator runs for the sandbox
 - **THEN** `build/test/styles/squiggly-outdoor.json`, `build/test/coverage.geojson` and `build/test/sprites/squiggly.json` exist, and the style's sources are on `http://localhost:8787`
+
+#### Scenario: Dev set
+- **GIVEN** `DEV_URL=https://dev.tweed.nz`
+- **WHEN** the generator runs for dev
+- **THEN** `build/dev/` holds the same test regions' style, coverage and sprite, with sources on `https://dev.tweed.nz`
 
 ### Requirement: The base map comes only from our own archive
 Every generated style SHALL take its base map from the single source `squiggly.v1.base` (`squiggly.v1.base-test` in the test set) and from no third-party source. Where that archive has no tiles, nothing is drawn.
@@ -49,15 +57,20 @@ Every generated style SHALL declare the sprite `{host}/sprites/squiggly`, whose 
 Every generated style SHALL reference each archive by the tile worker's TileJSON URL, `{host}/{archive}.json`, never by raw archive files: `squiggly.v1.base` (or `squiggly.v1.base-test`), plus each region's `squiggly.v1.terrain.<region>` and `squiggly.v1.contours.<region>`.
 
 #### Scenario: Sources in a style
-- **GIVEN** `R2_PUBLIC_URL=https://dev.tweed.nz` and `australia` as the only production region
+- **GIVEN** `PRODUCTION_URL=https://maps.tweed.nz` and `australia` as the only production region
 - **WHEN** the production `squiggly-outdoor` style is generated
-- **THEN** its sources point at `https://dev.tweed.nz/squiggly.v1.base.json`, `squiggly.v1.terrain.australia.json` and `squiggly.v1.contours.australia.json`
+- **THEN** its sources point at `https://maps.tweed.nz/squiggly.v1.base.json`, `squiggly.v1.terrain.australia.json` and `squiggly.v1.contours.australia.json`
 
 ### Requirement: Publishing points the style at the configured worker
-`./scripts/upload-style.sh` SHALL generate the production set for `R2_PUBLIC_URL` and upload `styles/squiggly-outdoor.json`, `coverage.geojson` and the `sprites/squiggly` sheets to the bucket at those same paths, where the tile worker serves them. Other styles are generated but not published.
+`./scripts/upload-style.sh <environment>` SHALL generate that environment's set (the production set for `production`, the dev set for `dev`) and upload `styles/squiggly-outdoor.json`, `coverage.geojson` and the `sprites/squiggly` sheets to that environment's bucket at those same paths, where its worker serves them. Other styles are generated but not published.
 
 #### Scenario: Publishing against dev
-- **GIVEN** `R2_PUBLIC_URL=https://dev.tweed.nz`
-- **WHEN** the operator runs `./scripts/upload-style.sh`
-- **THEN** `https://dev.tweed.nz/styles/squiggly-outdoor.json` serves the style with its sources on `https://dev.tweed.nz`
-- **AND** `https://dev.tweed.nz/coverage.geojson` serves the production coverage file
+- **GIVEN** `DEV_URL=https://dev.tweed.nz`
+- **WHEN** the operator runs `./scripts/upload-style.sh dev`
+- **THEN** `https://dev.tweed.nz/styles/squiggly-outdoor.json` serves the test regions' style with its sources on `https://dev.tweed.nz`
+- **AND** `https://dev.tweed.nz/coverage.geojson` serves the test coverage file
+
+#### Scenario: Publishing to production
+- **GIVEN** `PRODUCTION_URL=https://maps.tweed.nz`
+- **WHEN** the operator runs `./scripts/upload-style.sh production`
+- **THEN** the production bucket's style has its sources on `https://maps.tweed.nz` and its coverage file holds the production regions, and dev's are unchanged

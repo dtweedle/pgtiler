@@ -29,7 +29,7 @@ The map should work for pilots anywhere: a global view at low zoom, detailed ter
 - **Prerequisite:** `spike-region-assumptions` confirms the MapLibre behaviour this design relies on before implementation starts.
 - **Styles:** `styles/*.json` become templates; generated output adds a `coverage` source, mask layers and a sprite (the styles have none today).
 - **Worker:** no source change, but `worker/src/services/tile-service.test.ts` loads `squiggly.v1.terrain-test` by name and must move to a test region's archive. `ALLOWED_ARCHIVES` must list each region's archives, so it's generated from the regions config. The coverage file and sprite are served through the worker's asset routes, so `worker-static-assets` must land first.
-- **Upload:** test-region archives (`squiggly.v1.terrain.test-bright`) don't carry the `-test` suffix the upload skips today, so the upload skips them by their test flag in the config.
+- **Upload:** test-region archives (`squiggly.v1.terrain.test-bright`) don't carry the `-test` suffix the upload skips today, so uploads tell them apart by their test flag in the config: a production upload skips them, a dev upload sends only them (see `separate-dev-environment`, which must land first).
 - **Clients:** tile URLs for terrain and contours change with the rename; the published style changes in the same release, so clients that load the style are unaffected.
 - **Preview:** `preview/index.html` hard-codes `squiggly.v1.terrain` and `squiggly.v1.contours`; `local-sandbox` makes it list what the worker serves instead.
 - **Docs:** `docs/GENERATION.md`, `docs/SERVING.md`, `docs/DEVELOPING.md`, `scripts/SCRIPTS.md`, `CLAUDE.md` and the README tree all describe the Australia-only pipeline.
