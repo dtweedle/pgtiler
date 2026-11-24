@@ -9,7 +9,7 @@ aliases:
 related:
   - "[[README]]"
   - "[[CLAUDE]]"
-updated: 2026-10-23
+updated: 2026-11-25
 ---
 
 # Docs
@@ -30,20 +30,23 @@ as the vault. Links are wikilinks, so on GitHub they show as plain `[[text]]`.
 |---|---|
 | [[DEVELOPING]] | The developer workflow — test mode, checking output, local servers, before and after a full build |
 | [[GENERATION]] | How source data becomes the three PMTiles archives, and why each pipeline is shaped that way |
+| [[REGIONS]] | Where the map has detail: `regions.yaml`, the test regions, and how to add a region |
 | [[SERVING]] | How a tile gets from an archive to the screen — formats, URL schemes, the request path |
 | [[CACHING]] | The four cache layers, versioning and redeploys, and what is verified versus assumed |
 | [[GLOSSARY]] | Every term the notes lean on, defined once |
 
 ```mermaid
 flowchart LR
+    REGIONS -->|which areas| GENERATION
     GENERATION -->|archives| SERVING
     SERVING -->|cache layers on the path| CACHING
+    GLOSSARY -.-> REGIONS
     GLOSSARY -.-> GENERATION
     GLOSSARY -.-> SERVING
     GLOSSARY -.-> CACHING
     DEVELOPING -->|tests and verifies| GENERATION
     DEVELOPING -->|tests and verifies| SERVING
-    class DEVELOPING,GENERATION,SERVING,CACHING,GLOSSARY internal-link;
+    class DEVELOPING,REGIONS,GENERATION,SERVING,CACHING,GLOSSARY internal-link;
 ```
 
 ---

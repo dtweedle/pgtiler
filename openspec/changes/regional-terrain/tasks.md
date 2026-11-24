@@ -4,15 +4,15 @@ Groups 1–9 change only local files, the local sandbox and the repo. Group 10 t
 
 ## 1. Regions config and TypeScript tooling
 
-- [ ] 1.1 Create the scripts package: `scripts/package.json`, private, `"type": "module"`, with the `yaml` parser as its only dependency and a `test` script running `node --test` over `scripts/**/*.test.ts`. Gitignore `scripts/node_modules/`. Code is erasable TypeScript run by plain `node` (no enums, namespaces or parameter properties; imports end in `.ts`). Verify `npm --prefix scripts install` succeeds and `npm --prefix scripts test` runs.
-- [ ] 1.2 Write `regions.yaml`, with a comment on each region saying why it exists:
+- [x] 1.1 Create the scripts package: `scripts/package.json`, private, `"type": "module"`, with the `yaml` parser as its only dependency and a `test` script running `node --test` over `scripts/**/*.test.ts`. Gitignore `scripts/node_modules/`. Code is erasable TypeScript run by plain `node` (no enums, namespaces or parameter properties; imports end in `.ts`). Verify `npm --prefix scripts install` succeeds and `npm --prefix scripts test` runs.
+- [x] 1.2 Write `regions.yaml`, with a comment on each region saying why it exists:
   - `australia`: `[112, -44, 154, -10]`, with the spot heights and the Tasman Sea point from `check-terrain.py`;
   - `test-bright`, flagged test: `[146, -38, 147, -36]` plus `[146, -37, 147, -36]` again, with The Horn (S37/E146) and Mt Buller (S38/E146);
   - `test-kosciuszko`, flagged test: `[148, -37, 149, -36]`, with Mt Kosciuszko;
   - `still_served: [squiggly.v1.terrain, squiggly.v1.contours]`.
 
   Verify it loads with 1.3's validator.
-- [ ] 1.3 Write `scripts/lib/regions.ts`, which:
+- [x] 1.3 Write `scripts/lib/regions.ts`, which:
   - loads and validates the whole config against the rules in the `map-generation/regions` spec;
   - selects regions: `--region <id>`, `--test`, or no flag for all non-test regions; an unknown id lists the known ones;
   - lists a selection's DEM tiles (each 1° cell inside any rectangle, deduplicated, named as Copernicus names them) and its outer box.
@@ -22,7 +22,7 @@ Groups 1–9 change only local files, the local sandbox and the repo. Group 10 t
   - `--region nz` lists the ids;
   - the test regions' tiles are exactly S37/E146, S38/E146 and S37/E148;
   - `australia` has 1,428 tiles.
-- [ ] 1.4 Write `scripts/regions.ts`, the CLI the shell scripts call. It validates the whole config first, then prints one value per line for a subcommand:
+- [x] 1.4 Write `scripts/regions.ts`, the CLI the shell scripts call. It validates the whole config first, then prints one value per line for a subcommand:
   - selected region ids;
   - a region's DEM tile names and its outer box;
   - the test regions' combined box;
@@ -30,7 +30,7 @@ Groups 1–9 change only local files, the local sandbox and the repo. Group 10 t
   - the worker allowlist.
 
   Errors go to stderr with a non-zero exit. Verify with `node --test` cases that run it as a subprocess: each subcommand's output, and a broken `REGIONS_FILE` exiting non-zero before printing anything.
-- [ ] 1.5 Document regions:
+- [x] 1.5 Document regions:
   - a new `docs/REGIONS.md`: what a region is, the config fields, the test regions and why they're shaped as they are, how to add a region, and `still_served`;
   - "region" and "test region" in `docs/GLOSSARY.md`;
   - the new note in `docs/DOCS.md`'s index;

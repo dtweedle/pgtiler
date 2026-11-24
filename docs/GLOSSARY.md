@@ -9,7 +9,8 @@ related:
   - "[[CACHING]]"
   - "[[SERVING]]"
   - "[[GENERATION]]"
-updated: 2026-10-23
+  - "[[REGIONS]]"
+updated: 2026-11-25
 ---
 
 # Glossary
@@ -219,3 +220,21 @@ overzoom cleanly; raster tiles go soft. See
 The global 30 m digital elevation model from the EU's Copernicus programme,
 published as 1°×1° GeoTIFFs on a public S3 bucket. The source for both contours
 and terrain; attribution is required. See [[GENERATION#Source data]].
+
+---
+
+## Regions
+
+### Region
+
+A named set of whole-degree rectangles where the map has detail: its own terrain
+and contour archives, `squiggly.v1.terrain.<id>` and `squiggly.v1.contours.<id>`,
+and a hole in the "no map here" mask. Listed in `regions.yaml`. Outside every
+region, only the base map shows. See [[REGIONS]].
+
+### Test region
+
+A [[#Region|region]] flagged `test: true` in `regions.yaml`: small enough to build
+in minutes, used by the local sandbox and published only to dev, never to
+production. There are two, `test-bright` and `test-kosciuszko`, three DEM tiles in
+all. See [[REGIONS#The test regions]].

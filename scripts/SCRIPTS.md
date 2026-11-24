@@ -2,6 +2,8 @@
 
 Shell scripts for downloading data, generating tiles, and running local services. All processing tools run inside Docker containers — no local GDAL, tippecanoe, or Python geospatial installs needed.
 
+Newer tooling is TypeScript, run with plain `node` (25 or later, which strips types itself, so there's no build step). It lives in this directory's own npm package, `package.json`, whose one dependency is the YAML parser: install it with `npm --prefix scripts install` and test it with `npm --prefix scripts test`.
+
 ## Scripts
 
 | Script | What it does |
@@ -15,6 +17,8 @@ Shell scripts for downloading data, generating tiles, and running local services
 | `generate-terrain-tiles.sh` | Merges terrain VRT to clean GeoTIFF, encodes as RGB terrain tiles (terrarium encoding) with rio-rgbify, sets name/attribution/bounds, converts with its temp file in `datasets/tmp/` → `squiggly.v1.terrain.pmtiles`. `RGBIFY_WORKERS=N` sets the worker count (default: Docker's CPUs). The conversion takes hours at full scale: see [GENERATION.md](../docs/GENERATION.md#problem-1--no-index-on-the-tiles-table) |
 | `check-terrain.py` | Checks a terrain MBTiles before conversion/upload: metadata, coverage per zoom, decoded spot heights, 256 m-boundary spike scan. Standard-library Python |
 | `test-config.sh` | Shared configuration for `--test` mode (single Bright, VIC tile) |
+| `regions.ts` | `node scripts/regions.ts <command>`. Validates `regions.yaml` and prints what a shell script needs from a region selection (`--region <id>`, `--test`, or neither), one value per line: `check`, `ids`, `tiles` (Copernicus DEM tile names), `box`, `archives <dev\|production>`, `allowlist`. Exits 1 on a broken config or selection, 2 on bad usage. `REGIONS_FILE` reads another config. See [REGIONS.md](../docs/REGIONS.md) |
+| `lib/` | The TypeScript modules behind those commands (`regions.ts`: loading, validation, selection, tiles, archive names), each with its `*.test.ts` |
 | `preview.sh` | Starts a local HTTP server for the preview page. `R2_PUBLIC_URL=<url> ./scripts/preview.sh` points it at a deployed worker |
 | `sandbox.sh` | The test area, served the way production serves it. Builds any missing test archive (fetching only the test DEM tile if needed), resets the local worker's R2 emulation and loads the `-test` archives into it, then runs the worker on :8787 and the preview on :8080 against it. Ctrl-C stops both. `--rebuild` clears the cached test intermediates and regenerates the archives |
 | `upload-tiles.sh` | `upload-tiles.sh dev\|production`. `dev` uploads exactly the test archives to the dev bucket; `production` uploads every other `squiggly.v1.*.pmtiles` to the production bucket. Always multipart (64 MB parts, even for small files), so dev's ETags take production's form. Extra arguments, such as `--dry-run`, go to rclone |
@@ -57,6 +61,8 @@ All generation scripts accept `--test` to process only a single 1°×1° DEM til
 ## Adding a new script
 
 Follow the existing pattern: `set -euo pipefail`, resolve `PROJECT_DIR` from `SCRIPT_DIR`, use `docker compose run --rm <service>` for processing tools, and include progress logging. Source `test-config.sh` when adding `--test` support.
+
+New logic beyond calling tools goes in TypeScript under `lib/`, with tests beside it. Keep it erasable TypeScript, which plain `node` can run: no enums, namespaces or parameter properties, and relative imports ending in `.ts`.
 
 For why each pipeline is shaped the way it is — parameter rationale, rejected
 approaches, known gaps — see [docs/GENERATION.md](../docs/GENERATION.md).

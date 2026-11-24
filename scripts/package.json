@@ -1,0 +1,17 @@
+{
+  "name": "pgtiler-scripts",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TypeScript tooling for the generation scripts: the regions config, coverage file, sprite and styles. Run with plain node, no build step.",
+  "type": "module",
+  "engines": {
+    "node": ">=25"
+  },
+  "scripts": {
+    "test": "node --test \"lib/**/*.test.ts\""
+  },
+  "license": "ISC",
+  "dependencies": {
+    "yaml": "^2.9.1"
+  }
+}

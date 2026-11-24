@@ -27,6 +27,9 @@ __pycache__/
 worker/node_modules/
 worker/.wrangler/
 
+# Script tooling dependencies (scripts/package.json)
+scripts/node_modules/
+
 # Claude Code — per-machine settings and agent worktrees (the skills are shared)
 .claude/settings.local.json
 .claude/worktrees/

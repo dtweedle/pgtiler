@@ -63,6 +63,10 @@ docker compose restart martin
 ./scripts/generate-terrain-tiles.sh --test
 ./scripts/generate-osm-tiles.sh --test
 
+# Regions: validate regions.yaml, and test the TypeScript tooling under scripts/
+node scripts/regions.ts check
+npm --prefix scripts test
+
 # Check a terrain build before converting/uploading (stdlib Python)
 python3 scripts/check-terrain.py datasets/tmp/australia-terrain-test.mbtiles
 ```
@@ -123,6 +127,8 @@ Update the docs in the same commit as the change they describe.
 ## Architecture
 
 Martin auto-serves any `.pmtiles` or `.mbtiles` file in `tiles/`. The filename (without extension) becomes the source ID — no config changes needed.
+
+**Regions (`regions.yaml`)** say where the map has detail: each is a named set of whole-degree rectangles with its own terrain and contour archives, plus two small test regions for the sandbox. The pipelines are moving onto it (OpenSpec change `regional-terrain`); see `docs/REGIONS.md`. New scripting is TypeScript run with plain `node`, in `scripts/lib/`.
 
 **Tile sources:**
 - `squiggly.v1.base` — OSM base map vector tiles (OpenMapTiles schema)

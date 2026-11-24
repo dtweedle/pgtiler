@@ -1,0 +1,73 @@
+# Where the map has detail. Every output that depends on coverage comes from
+# this file: which DEM tiles are downloaded, which terrain and contour archives
+# are built, the sources in the generated styles, the holes in the "no map here"
+# mask, and the archives the worker may serve. Adding a region is an edit here,
+# not a script change. See docs/REGIONS.md.
+#
+# Each region has:
+#   id            kebab-case; names its archives, e.g. squiggly.v1.terrain.<id>
+#   name          for people
+#   rectangles    [west, south, east, north] in whole degrees, west < east and
+#                 south < north. They may overlap; the mask merges them.
+#   spot_heights  known summits that check-terrain decodes and compares
+#   sea_points    points that must decode to 0 m
+#   test          true for the small regions the sandbox and dev use. Test
+#                 regions are never uploaded to production.
+#
+# Validated in full before any script builds anything
+# (node scripts/regions.ts check).
+
+regions:
+  # Today's coverage: mainland Australia and Tasmania, in one box. Open ocean
+  # inside it has no DEM tiles and encodes as 0 m.
+  - id: australia
+    name: Australia
+    rectangles:
+      - [112, -44, 154, -10]
+    spot_heights:
+      - { name: Mount Kosciuszko, lat: -36.4559, lon: 148.2633, height: 2228 }
+      - { name: Mount Hotham, lat: -36.9772, lon: 147.1339, height: 1861 }
+      - { name: The Horn (Mt Buffalo), lat: -36.7667, lon: 146.7667, height: 1723 }
+      - { name: Mount Ossa (Tas), lat: -41.8708, lon: 146.0333, height: 1617 }
+      - { name: Bartle Frere (Qld), lat: -17.3833, lon: 145.8167, height: 1611 }
+      - { name: Mount Zeil (NT), lat: -23.4008, lon: 132.3928, height: 1531 }
+      - { name: Bluff Knoll (WA), lat: -34.3753, lon: 118.2503, height: 1099 }
+      - { name: Uluru, lat: -25.3444, lon: 131.0369, height: 863 }
+    sea_points:
+      # No DEM tile here, so it must be the 0 m fill
+      - { name: Tasman Sea, lat: -38.5, lon: 150.5 }
+
+  # Test regions: three DEM tiles in all, built in minutes. Placed so the
+  # sandbox shows what a single tile can't: a seam between two DEM tiles, and
+  # two separate holes in the mask with a strip of mask between them.
+
+  # 2×1 tiles around Bright, Mt Buffalo and Mt Buller. The two tiles share an
+  # edge along 37°S. Deliberately written as the whole block plus its northern
+  # cell again: the coverage file must merge overlapping rectangles, and if it
+  # doesn't, that cell renders masked.
+  - id: test-bright
+    name: Test — Bright
+    test: true
+    rectangles:
+      - [146, -38, 147, -36]
+      - [146, -37, 147, -36]
+    spot_heights:
+      - { name: The Horn (Mt Buffalo), lat: -36.7667, lon: 146.7667, height: 1723 }
+      - { name: Mount Buller, lat: -37.1458, lon: 146.4394, height: 1805 }
+
+  # 1×1 tile at Kosciuszko, one tile column east of test-bright.
+  - id: test-kosciuszko
+    name: Test — Kosciuszko
+    test: true
+    rectangles:
+      - [148, -37, 149, -36]
+    spot_heights:
+      - { name: Mount Kosciuszko, lat: -36.4559, lon: 148.2633, height: 2228 }
+
+# Archives the worker keeps serving while clients move off them. Users' maps
+# request these names today, on both hosts, so the generated allowlist must keep
+# them until nothing does. Then remove them, redeploy both workers and delete the
+# objects (regional-terrain's migration step 4).
+still_served:
+  - squiggly.v1.terrain
+  - squiggly.v1.contours

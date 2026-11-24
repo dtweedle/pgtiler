@@ -75,6 +75,7 @@ pgtiler/
 │       ├── contours.mbtiles             # Intermediate vector tiles
 │       ├── australia-dem-clean.tif      # Merged DEM for terrain (~24 GB)
 │       └── australia-terrain.mbtiles    # Intermediate RGB terrain tiles (~49 GB)
+├── regions.yaml                         # Where the map has detail: one entry per region
 ├── docker/
 │   └── tippecanoe.Dockerfile            # Custom tippecanoe build
 ├── tiles/                               # Final tile archives served by Martin — gitignored
@@ -97,6 +98,7 @@ pgtiler/
 ├── docs/                                # Obsidian notes — design record + workflow
 │   ├── DOCS.md                          # Index — start here
 │   ├── DEVELOPING.md                    # Test, verify, then build at scale
+│   ├── REGIONS.md                       # Regions: the config, test regions, adding one
 │   ├── GENERATION.md                    # How the archives are built, and why
 │   ├── SERVING.md                       # How tiles reach the screen
 │   ├── CACHING.md                       # The four cache layers
@@ -116,6 +118,9 @@ pgtiler/
 │   ├── test-config.sh                   # Shared test mode configuration
 │   ├── preview.sh                       # Start local preview server
 │   ├── sandbox.sh                       # Test area via the local worker + preview
+│   ├── regions.ts                       # regions.yaml for the shell scripts (node)
+│   ├── lib/                             # TypeScript modules + tests (npm --prefix scripts test)
+│   ├── package.json                     # Script tooling's one dependency: the YAML parser
 │   └── SCRIPTS.md                       # Script documentation
 ├── .env.example                         # R2 upload configuration template
 ├── docker-compose.yml                   # All services
