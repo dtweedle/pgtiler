@@ -1,64 +1,44 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Build and upload the squiggly-outdoor style JSON to R2.
+# Publish the squiggly-outdoor style to one environment.
 #
-# The style's source URLs point at the tile worker (scripts/deploy-worker.sh),
-# which serves TileJSON + individual tiles out of the PMTiles archives. This
-# script rewrites the host in those URLs to whatever R2_PUBLIC_URL is set to,
-# and uploads to styles/ in the bucket, where the worker serves the style at
-# ${R2_PUBLIC_URL}/styles/squiggly-outdoor.json.
+# Usage:
+#   ./scripts/upload-style.sh dev         Style over the test archives, on DEV_URL
+#   ./scripts/upload-style.sh production  Style over the real archives, on PRODUCTION_URL
+#   ./scripts/upload-style.sh dev --dry-run   Extra arguments go to rclone
 #
-# Configuration (set in .env or export before running):
-#   R2_REMOTE      — rclone remote name (default: r2)
-#   R2_BUCKET      — R2 bucket name (required)
-#   R2_PUBLIC_URL  — public URL the tile worker is served on (required)
+# The style's source URLs point at the tile worker, which serves TileJSON and
+# tiles out of the PMTiles archives. This rewrites their host to the
+# environment's URL and uploads to styles/squiggly-outdoor.json in that
+# environment's bucket, where its worker serves it at
+# {URL}/styles/squiggly-outdoor.json. Dev holds only the test data, so for dev
+# each archive is also swapped for its -test counterpart.
+#
+# Configuration (.env, see .env.example):
+#   R2_REMOTE, R2_BUCKET_DEV, R2_BUCKET_PRODUCTION, DEV_URL, PRODUCTION_URL
 
-# Host baked into styles/*.json; replaced with R2_PUBLIC_URL on upload.
+# Host baked into styles/*.json; replaced with the environment's URL on upload.
 STYLE_DEFAULT_HOST="https://maps.tweed.nz"
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 STYLES_DIR="$PROJECT_DIR/styles"
 
-# Load .env if present
-if [[ -f "$PROJECT_DIR/.env" ]]; then
-    # shellcheck disable=SC1091
-    source "$PROJECT_DIR/.env"
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+    sed -n '/^# Usage:/,/^$/p' "$0" | sed 's/^# \{0,1\}//'
+    exit 0
 fi
 
-R2_REMOTE="${R2_REMOTE:-r2}"
-R2_BUCKET="${R2_BUCKET:-}"
-R2_PUBLIC_URL="${R2_PUBLIC_URL:-}"
-
-# ── Preflight checks ────────────────────────────────────────────────────
-
-if ! command -v rclone &>/dev/null; then
-    echo "Error: rclone is not installed."
-    echo "  brew install rclone"
-    exit 1
-fi
-
-if [[ -z "$R2_BUCKET" ]]; then
-    echo "Error: R2_BUCKET is not set. See .env.example"
-    exit 1
-fi
-
-if [[ -z "$R2_PUBLIC_URL" ]]; then
-    echo "Error: R2_PUBLIC_URL is not set. See .env.example"
-    exit 1
-fi
-
-if ! rclone listremotes | grep -q "^${R2_REMOTE}:$"; then
-    echo "Error: rclone remote '${R2_REMOTE}' not found."
-    exit 1
-fi
+source "$SCRIPT_DIR/environment.sh" "${1:-}"
+shift
+RCLONE_ARGS=("$@")
 
 # ── Build and upload ─────────────────────────────────────────────────────
 
 echo ""
 echo "════════════════════════════════════════════════════════════════════"
-echo "  Uploading style to R2"
+echo "  Uploading style to R2 — ${ENVIRONMENT}"
 echo "════════════════════════════════════════════════════════════════════"
 echo ""
 
@@ -66,25 +46,37 @@ STYLE_SRC="$STYLES_DIR/squiggly-outdoor.json"
 STYLE_OUT=$(mktemp)
 trap 'rm -f "$STYLE_OUT"' EXIT
 
-# Point the style's sources at the configured tile worker host
-sed "s|${STYLE_DEFAULT_HOST}|${R2_PUBLIC_URL%/}|g" "$STYLE_SRC" > "$STYLE_OUT"
+# Point the style's sources at the environment's worker. Dev serves only the
+# test archives, so its style names them: squiggly.v1.base.json becomes
+# squiggly.v1.base-test.json, and so on.
+if [[ "$ENVIRONMENT" == "dev" ]]; then
+    sed -e "s|${STYLE_DEFAULT_HOST}/\(squiggly\.v1\.[a-z]*\)\.json|${TARGET_URL}/\1-test.json|g" \
+        -e "s|${STYLE_DEFAULT_HOST}|${TARGET_URL}|g" "$STYLE_SRC" > "$STYLE_OUT"
+else
+    sed "s|${STYLE_DEFAULT_HOST}|${TARGET_URL}|g" "$STYLE_SRC" > "$STYLE_OUT"
+fi
+
+echo "  Sources:"
+grep -o '"url": "[^"]*"' "$STYLE_OUT" | sort -u | sed 's/^/    /'
+echo ""
 
 # The worker serves the object at the same path and sets its own type and
 # cache headers, so nothing else needs storing with it.
 name="styles/squiggly-outdoor.json"
 echo "  ↑ ${name}..."
-rclone copyto "$STYLE_OUT" "${R2_REMOTE}:${R2_BUCKET}/${name}" \
-    --header-upload "Content-Type: application/json"
+# ${a[@]+...} because bash 3.2 treats an empty array as unbound under set -u
+rclone copyto "$STYLE_OUT" "${R2_REMOTE}:${TARGET_BUCKET}/${name}" \
+    --header-upload "Content-Type: application/json" ${RCLONE_ARGS[@]+"${RCLONE_ARGS[@]}"}
 echo "  ✓ ${name}"
 echo ""
 echo "════════════════════════════════════════════════════════════════════"
 echo "  Done"
 echo "════════════════════════════════════════════════════════════════════"
 echo ""
-echo "  Style URL: ${R2_PUBLIC_URL}/${name}"
+echo "  Style URL: ${TARGET_URL}/${name}"
 echo ""
 echo "  Usage:"
 echo "    const map = new maplibregl.Map({"
-echo "      style: '${R2_PUBLIC_URL}/${name}'"
+echo "      style: '${TARGET_URL}/${name}'"
 echo "    });"
 echo ""

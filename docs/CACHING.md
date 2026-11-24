@@ -264,8 +264,8 @@ Confirmed by running the Worker against a local R2 emulation:
 - Swapping the object underneath a warm isolate and immediately requesting the
   old version returns `max-age=60`, not `immutable` — the stale-isolate fix.
 
-Confirmed on dev against the real bucket, uploading the 52 GB full-Australia
-terrain archive (776-part multipart ETag) on 2026-10-23:
+Confirmed on dev on 2026-10-23, when dev still read production's bucket, uploading
+the 52 GB full-Australia terrain archive (776-part multipart ETag):
 
 - TileJSON moved from version `ea3bc959ae` to `dfc3ab18e2` within 12 s of the
   upload completing, with the new archive's bounds and attribution.
@@ -305,7 +305,8 @@ cannot mint new URLs. Options, in order of cost:
 
 The practical mitigation is the one already in place: `--local` and `dev` both
 run the full test suite and can be exercised before anything reaches the
-production hostname. Verify tile *bytes*, not just status codes — a 200 with the
+production hostname, and `deploy-worker.sh --local-remote production` runs new
+code against production's real archives before it's deployed. Verify tile *bytes*, not just status codes — a 200 with the
 wrong encoding is exactly the failure that pins itself.
 
 ## Debugging
@@ -313,7 +314,7 @@ wrong encoding is exactly the failure that pins itself.
 Every tile response carries `X-Tile-Cache: hit|miss` and `X-Tile-Version`.
 
 ```bash
-curl -sD- -o/dev/null https://dev.tweed.nz/squiggly.v1.base/<version>/8/234/151.mvt \
+curl -sD- -o/dev/null https://dev.tweed.nz/squiggly.v1.base-test/<version>/8/231/155.mvt \
   | grep -iE 'cache-control|etag|age|x-tile'
 ```
 
@@ -326,9 +327,10 @@ curl -sD- -o/dev/null https://dev.tweed.nz/squiggly.v1.base/<version>/8/234/151.
 
 ## Open questions
 
-- **`dev.tweed.nz` is unprotected.** It serves the same archives as production
-  from a guessable hostname on a real domain. Exposure is Workers request quota
-  and R2 reads rather than data leakage — the tiles are public map data — but it
+- **`dev.tweed.nz` is unprotected.** It serves only the test archives (a few
+  1° squares, never production data) from its own bucket, on a guessable
+  hostname on a real domain. Exposure is Workers request quota and R2 reads
+  rather than data leakage — the tiles are public map data — but it
   should not stay open indefinitely. Options considered, none implemented:
   a Cloudflare WAF custom rule allowlisting a source IP (no client changes, but
   breaks when the IP moves); Cloudflare Access (real identity, but a

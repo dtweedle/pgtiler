@@ -17,14 +17,18 @@ set -euo pipefail
 #   ./scripts/deploy-worker.sh dev            Deploy the dev worker (dev.tweed.nz)
 #   ./scripts/deploy-worker.sh production     Deploy the production worker
 #   ./scripts/deploy-worker.sh --local        Run locally against a local R2 emulation
-#   ./scripts/deploy-worker.sh --local-remote Run locally against the real R2 bucket
+#   ./scripts/deploy-worker.sh --local-remote [dev|production]
+#                                             Run locally against a real bucket, read-only
+#                                             (dev's by default)
 #
-# Arguments after --local or --local-remote are passed on to `wrangler dev`.
+# Arguments after --local, or after --local-remote's target, are passed on to
+# `wrangler dev`.
 #
-# dev and production are configured identically in wrangler.toml and read the
-# same bucket — dev differs only in worker name and hostname. That is deliberate:
-# dev is meant to reproduce production, including the real archives' multipart
-# ETags, which no local emulation can.
+# dev and production run the same code and vars, but each reads its own bucket:
+# dev's holds only the sandbox's test data, production's the real archives. They
+# never share a file. `--local-remote production` runs new worker code against
+# production's real archives before deploying it; the worker never writes, so it
+# can't change them. See openspec/specs/serving/environments.
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -102,7 +106,7 @@ case "$MODE" in
             echo "  Local R2 emulation — load the test archives and serve them with:"
             echo "    ./scripts/sandbox.sh"
             echo ""
-            echo "  Note: local objects get single-part MD5 ETags. Production archives"
+            echo "  Note: local objects get single-part MD5 ETags. Uploaded archives"
             echo "  are multipart — use --local-remote to exercise those."
             echo ""
             # Without --local-upstream, wrangler presents requests as arriving on
@@ -113,10 +117,17 @@ case "$MODE" in
                 --port 8787 --local-upstream localhost:8787 \
                 ${DEV_ARGS[@]+"${DEV_ARGS[@]}"}
         else
-            echo "  Reading the REAL R2 bucket (real archives, real multipart ETags)."
+            # An optional first argument picks the bucket: dev's (the default) or
+            # production's. Anything after it goes to wrangler dev.
+            REMOTE_ENV="dev"
+            if [[ "${DEV_ARGS[0]:-}" == "dev" || "${DEV_ARGS[0]:-}" == "production" ]]; then
+                REMOTE_ENV="${DEV_ARGS[0]}"
+                DEV_ARGS=(${DEV_ARGS[@]+"${DEV_ARGS[@]:1}"})
+            fi
+            echo "  Reading the REAL ${REMOTE_ENV} bucket, read-only (real multipart ETags)."
             echo ""
-            npx --prefix "$WORKER_DIR" wrangler dev --cwd "$WORKER_DIR" --env dev --remote \
-                ${DEV_ARGS[@]+"${DEV_ARGS[@]}"}
+            npx --prefix "$WORKER_DIR" wrangler dev --cwd "$WORKER_DIR" --env "$REMOTE_ENV" \
+                --remote --port 8787 ${DEV_ARGS[@]+"${DEV_ARGS[@]}"}
         fi
         ;;
 esac

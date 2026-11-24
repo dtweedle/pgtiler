@@ -1,8 +1,20 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Upload production .pmtiles files to Cloudflare R2.
-# Skips -test files. Uses rclone for multipart upload support.
+# Upload .pmtiles archives to one environment's R2 bucket.
+#
+# Usage:
+#   ./scripts/upload-tiles.sh dev         The test archives → the dev bucket
+#   ./scripts/upload-tiles.sh production  The real archives → the production bucket
+#   ./scripts/upload-tiles.sh dev --dry-run   Extra arguments go to rclone
+#
+# Dev holds only the test data and production never does, so the two buckets
+# never share a file. There is no default environment. See docs/DEVELOPING.md.
+#
+# Every upload is multipart (--s3-upload-cutoff 0), however small the archive,
+# so dev's test archives get the same <hash>-<parts> ETag form as production's.
+# The tile version code is taken from that ETag. Keep the 64 MB part size: a
+# multipart ETag depends on it.
 #
 # Prerequisites:
 #   1. brew install rclone
@@ -21,80 +33,57 @@ set -euo pipefail
 #      → endpoint: https://<account-id>.r2.cloudflarestorage.com
 #      → Leave everything else as default
 #
-# Configuration (set in .env or export before running):
-#   R2_REMOTE  — rclone remote name (default: r2)
-#   R2_BUCKET  — R2 bucket name (required)
+# Configuration (.env, see .env.example):
+#   R2_REMOTE, R2_BUCKET_DEV, R2_BUCKET_PRODUCTION, DEV_URL, PRODUCTION_URL
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 TILES_DIR="$PROJECT_DIR/tiles"
 
-# Load .env if present
-if [[ -f "$PROJECT_DIR/.env" ]]; then
-    # shellcheck disable=SC1091
-    source "$PROJECT_DIR/.env"
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+    sed -n '/^# Usage:/,/^$/p' "$0" | sed 's/^# \{0,1\}//'
+    exit 0
 fi
 
-R2_REMOTE="${R2_REMOTE:-r2}"
-R2_BUCKET="${R2_BUCKET:-}"
-
-# ── Preflight checks ────────────────────────────────────────────────────
-
-if ! command -v rclone &>/dev/null; then
-    echo "Error: rclone is not installed."
-    echo "  brew install rclone"
-    echo ""
-    echo "Then configure it for R2 (see comments at top of this script)."
-    exit 1
-fi
-
-if [[ -z "$R2_BUCKET" ]]; then
-    echo "Error: R2_BUCKET is not set."
-    echo ""
-    echo "Set it in .env or export it:"
-    echo "  echo 'R2_BUCKET=your-bucket-name' >> .env"
-    echo "  # or"
-    echo "  R2_BUCKET=your-bucket-name ./scripts/upload-tiles.sh"
-    exit 1
-fi
-
-# Verify the remote exists in rclone config
-if ! rclone listremotes | grep -q "^${R2_REMOTE}:$"; then
-    echo "Error: rclone remote '${R2_REMOTE}' not found."
-    echo ""
-    echo "Run 'rclone config' to set it up (see comments at top of this script)."
-    exit 1
-fi
+source "$SCRIPT_DIR/environment.sh" "${1:-}"
+shift
+RCLONE_ARGS=("$@")
 
 # ── Find files to upload ─────────────────────────────────────────────────
+
+# Dev gets exactly the test archives; production gets everything else.
+want_test=false
+[[ "$ENVIRONMENT" == "dev" ]] && want_test=true
 
 files=()
 for f in "$TILES_DIR"/squiggly.v1.*.pmtiles; do
     [[ -f "$f" ]] || continue
-    # Skip test files
-    [[ "$(basename "$f")" == *-test* ]] && continue
-    files+=("$f")
+    is_test=false
+    [[ "$(basename "$f" .pmtiles)" == *-test ]] && is_test=true
+    [[ "$is_test" == "$want_test" ]] && files+=("$f")
 done
 
 if [[ ${#files[@]} -eq 0 ]]; then
-    echo "No squiggly.v1.*.pmtiles files found in $TILES_DIR"
+    echo "No archives for ${ENVIRONMENT} in $TILES_DIR"
     exit 0
 fi
 
 echo ""
 echo "════════════════════════════════════════════════════════════════════"
-echo "  Uploading tiles to R2"
+echo "  Uploading tiles to R2 — ${ENVIRONMENT}"
 echo "════════════════════════════════════════════════════════════════════"
 echo ""
-echo "  Remote:  ${R2_REMOTE}:${R2_BUCKET}"
+echo "  Remote:  ${R2_REMOTE}:${TARGET_BUCKET}"
 echo "  Files:   ${#files[@]}"
 echo ""
 
 for f in "${files[@]}"; do
     name="$(basename "$f")"
-    size="$(du -h "$f" | cut -f1)"
+    size="$(du -h "$f" | cut -f1 | tr -d ' ')"
     echo "  ↑ ${name} (${size})..."
-    rclone copyto "$f" "${R2_REMOTE}:${R2_BUCKET}/${name}" --progress --s3-chunk-size 64M
+    # ${a[@]+...} because bash 3.2 treats an empty array as unbound under set -u
+    rclone copyto "$f" "${R2_REMOTE}:${TARGET_BUCKET}/${name}" --progress \
+        --s3-upload-cutoff 0 --s3-chunk-size 64M ${RCLONE_ARGS[@]+"${RCLONE_ARGS[@]}"}
     echo "  ✓ ${name}"
     echo ""
 done
@@ -103,10 +92,10 @@ echo "════════════════════════�
 echo "  Done"
 echo "════════════════════════════════════════════════════════════════════"
 echo ""
-echo "  Served by the tile worker (./scripts/deploy-worker.sh) as:"
+echo "  Served by the ${ENVIRONMENT} worker as:"
 for f in "${files[@]}"; do
     name="$(basename "$f" .pmtiles)"
-    echo "    ${R2_PUBLIC_URL:-https://<worker-domain>}/${name}.json"
+    echo "    ${TARGET_URL}/${name}.json"
 done
 echo ""
 echo "  Tile URLs carry a version taken from the archive's ETag, so this upload"

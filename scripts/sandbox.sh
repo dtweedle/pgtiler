@@ -26,10 +26,10 @@ PREVIEW_PORT=8080
 # it. Bright itself sits on the tile's eastern edge.
 START_URL="http://localhost:${PREVIEW_PORT}/#8.5/-36.5/146.5"
 
-# The dev environment's R2 binding in worker/wrangler.toml, and where Miniflare
-# keeps its local copy. Reset on every start so the worker serves exactly what
-# this script loads.
-BUCKET="squiggly-maps-v1"
+# The dev environment's bucket_name in worker/wrangler.toml (Miniflare names the
+# local bucket after it), and where Miniflare keeps its local copy. Reset on
+# every start so the worker serves exactly what this script loads.
+BUCKET="squiggly-maps-dev"
 LOCAL_R2_STATE="$WORKER_DIR/.wrangler/state/v3/r2"
 WORKER_LOG="$PROJECT_DIR/datasets/tmp/sandbox-worker.log"
 

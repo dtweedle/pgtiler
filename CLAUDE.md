@@ -49,10 +49,12 @@ docker compose restart martin
 # (:8787) and open the preview against it (:8080). --rebuild regenerates them
 ./scripts/sandbox.sh
 
-# Production: upload archives to R2, then deploy the tile worker
-./scripts/upload-tiles.sh
-./scripts/deploy-worker.sh dev      # then: production. --local / --local-remote run it on :8787
-./scripts/upload-style.sh
+# Publishing: always name the environment. Dev holds only the test data, in its
+# own bucket; production only the real archives
+./scripts/upload-tiles.sh dev          # test archives → dev bucket (production: real archives)
+./scripts/deploy-worker.sh dev         # then: production
+./scripts/upload-style.sh dev          # style over the test archives on dev.tweed.nz
+./scripts/deploy-worker.sh --local-remote production   # new worker code vs production's real archives, read-only
 
 # Test mode — all generation scripts accept --test for fast iteration
 ./scripts/download-copernicus-dem.sh --test   # just the test tile, if the full DEM isn't downloaded
@@ -138,7 +140,7 @@ Martin auto-serves any `.pmtiles` or `.mbtiles` file in `tiles/`. The filename (
 
 **Production serving (`worker/`):** a Cloudflare Worker reads the PMTiles archives out of R2 and serves `/{archive}.json` (TileJSON) and `/{archive}/{version}/{z}/{x}/{y}.{ext}` (one response per tile). Do **not** point clients at the raw `.pmtiles` objects over `pmtiles://` — the archives are 1.3 GB to ~50 GB (full-Australia terrain), far over Cloudflare's 512 MB cacheable-object limit, so every Range request misses to R2 and an oversized-object miss can be filled by fetching the whole file.
 
-`{version}` is the first 10 chars of the archive's R2 ETag, which is already a content hash — nothing to track at upload time. It makes tile URLs content-addressed, so they cache `immutable` in the browser as well as at the edge, and a re-upload moves tiles to new URLs instead of needing a purge. TileJSON has a 5-minute TTL and is the only thing clients refetch, so redeploys propagate in minutes. `styles/*.json` reference `maps.tweed.nz`, the worker's intended production host, which still points at the bucket until the custom domain is moved — only `dev.tweed.nz` runs the worker today. See `worker/README.md`.
+`{version}` is the first 10 chars of the archive's R2 ETag, which is already a content hash — nothing to track at upload time. It makes tile URLs content-addressed, so they cache `immutable` in the browser as well as at the edge, and a re-upload moves tiles to new URLs instead of needing a purge. TileJSON has a 5-minute TTL and is the only thing clients refetch, so redeploys propagate in minutes. `styles/*.json` reference `maps.tweed.nz`, the worker's intended production host, which still points at the bucket until the custom domain is moved — only `dev.tweed.nz` runs the worker today. Dev and production each read their own bucket and never share a file: dev (`squiggly-maps-dev`) holds only the sandbox's test archives, production (`squiggly-maps-v1`) only the real ones, and every publishing command names its environment. See `worker/README.md`.
 
 **Preview page:** `preview/index.html` uses MapLibre GL JS with OpenFreeMap as the base map and adds Martin layers on top, plus worker layers when `R2_PUBLIC_URL` is set. Run a local HTTP server to avoid CORS issues.
 

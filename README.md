@@ -130,21 +130,26 @@ pgtiler/
 Production tiles live in an R2 bucket and are served by a Cloudflare Worker that
 returns one cacheable response per tile.
 
+Dev (`dev.tweed.nz`) and production have separate buckets. Dev holds only the
+test archives, the same ones the local sandbox serves; production holds the real
+archives. Every publishing command names its environment.
+
 1. Configure an rclone remote for R2 (steps in the header of `scripts/upload-tiles.sh`)
-2. `cp .env.example .env` and fill in `R2_BUCKET`, `R2_REMOTE` and `R2_PUBLIC_URL`
-3. `./scripts/upload-tiles.sh` — uploads every non-test archive in `tiles/`
-4. `./scripts/deploy-worker.sh dev`, check `dev.tweed.nz`, then `./scripts/deploy-worker.sh production`
-5. `./scripts/upload-style.sh` — uploads `styles/squiggly-outdoor.json` pointed at `R2_PUBLIC_URL`
+2. `cp .env.example .env` and fill in `R2_REMOTE`, the two buckets and the two URLs
+3. `./scripts/upload-tiles.sh dev` and `./scripts/deploy-worker.sh dev` — the test data on dev, to check the edge
+4. `./scripts/upload-tiles.sh production` — the real archives, already checked locally ([DEVELOPING.md](docs/DEVELOPING.md))
+5. `./scripts/deploy-worker.sh production`
+6. `./scripts/upload-style.sh dev|production` — the style, pointed at that environment's host and archives
 
 > **Not live yet:** `maps.tweed.nz` still points at the R2 bucket, not the
 > worker, and the production worker has no hostname until it's moved. Only
 > `dev.tweed.nz` serves tiles today. Steps in
 > [worker/README.md](worker/README.md#custom-domain).
 
-Point clients at `{R2_PUBLIC_URL}/{archive}.json` (TileJSON), never at tile paths
-or the raw `.pmtiles`. dev and production read the **same bucket**, so an upload
-is live on both at once. Check it first: see
-[docs/DEVELOPING.md](docs/DEVELOPING.md#7--upload-and-verify-on-dev). Why it's
+Point clients at `{host}/{archive}.json` (TileJSON), never at tile paths or the
+raw `.pmtiles`. An upload to production is live at once, and dev holds only test
+data, so a new production archive is checked locally first: see
+[docs/DEVELOPING.md](docs/DEVELOPING.md#7--publish). Why it's
 built this way: [docs/SERVING.md](docs/SERVING.md) and
 [docs/CACHING.md](docs/CACHING.md). Worker details: [worker/README.md](worker/README.md).
 

@@ -12,7 +12,7 @@ related:
   - "[[SERVING]]"
   - "[[worker/README]]"
   - "[[scripts/SCRIPTS]]"
-updated: 2026-11-15
+updated: 2026-11-23
 ---
 
 # Developing
@@ -23,8 +23,9 @@ shaped the way it is, is in [[GENERATION]].
 
 > [!abstract] The rule
 > Prove a change at the smallest scale that could show it's wrong, then go up a
-> rung. A full Australia build takes hours, and an uploaded archive is live on
-> dev **and** production the moment it lands. Both share one bucket.
+> rung. A full Australia build takes hours, and an archive uploaded to production
+> is live the moment it lands. Dev has its own bucket holding only the test data,
+> so it shows test changes on the real edge without touching production.
 
 ```mermaid
 flowchart TD
@@ -33,7 +34,7 @@ flowchart TD
     C --> D["4 · Worker<br/>unit tests · local worker"]
     D --> E["5 · Full build<br/>hours — pre-flight first"]
     E --> F["6 · Check the full output<br/>same checks, all of Australia"]
-    F --> G["7 · Upload one archive<br/>verify on dev.tweed.nz"]
+    F --> G["7 · Publish<br/>test data to dev · real archives to production"]
 ```
 
 ---
@@ -240,7 +241,7 @@ a preview URL that opens on the test tile. The worker's log goes to
 > [!note] What the sandbox can't show
 > Local objects get single-part MD5 ETags and there's no edge cache, so multipart
 > versioning and caching across PoPs still need [[#4 · Worker|`--local-remote`]]
-> or [[#7 · Upload and verify on dev|dev]]. `--rebuild` matters after changing a
+> or [[#7 · Publish|dev]]. `--rebuild` matters after changing a
 > contour parameter: it clears the cached per-tile contours that a plain build
 > would reuse.
 
@@ -254,7 +255,7 @@ docker compose restart martin     # after any new archive
 The sidebar has option groups: **Maps**, **Contours**, **Hillshade**,
 **Terrain** and **Stylesheets**. Each Martin layer has a full and a `-test` option. If
 `R2_PUBLIC_URL` is set, the page also lists every archive that worker serves, read
-from its index (see [[#7 · Upload and verify on dev]]). Details are in
+from its index (see [[#7 · Publish]]). Details are in
 [[preview/PREVIEW]].
 
 > [!note] Stylesheets show no squiggly tiles yet
@@ -302,10 +303,12 @@ emulation already holds. It passes `--local-upstream localhost:8787`; without
 that, `wrangler dev --env dev` presents requests as arriving on `dev.tweed.nz`,
 and TileJSON would send clients to the real dev worker for tiles.
 
-`./scripts/deploy-worker.sh --local-remote` runs the same worker against the
-**real** bucket, read-only. It's the only local mode that exercises production
-archives and their multipart ETags. Layout, config and deploy targets are in
-[[worker/README]].
+`./scripts/deploy-worker.sh --local-remote` runs the same worker against a
+**real** bucket, read-only: dev's by default, or production's with
+`--local-remote production`. The production form is how new worker code meets
+production's real archives before it's deployed. It can't check a new *archive*
+before it goes live, because anything in the production bucket is already served.
+Layout, config and deploy targets are in [[worker/README]].
 
 ---
 
@@ -359,41 +362,72 @@ line or two for seams.
 
 ---
 
-## 7 · Upload and verify on dev
+## 7 · Publish
 
-Upload only the archive that changed. `upload-tiles.sh` uploads every non-test
-archive in `tiles/`; rclone should skip unchanged ones, but the explicit form
+Dev and production each have their own bucket, and every publishing command names
+one (`openspec/specs/serving/environments/` has the rules):
+
+- **dev** (`dev.tweed.nz`, bucket `squiggly-maps-dev`) holds the test data and
+  nothing else: the same test archives the sandbox serves, plus a style pointed at
+  them. Use it to see a change on the real edge and Workers runtime, which the
+  sandbox can't reproduce.
+- **production** (`maps.tweed.nz`, bucket `squiggly-maps-v1`) holds the real
+  archives and never receives test data.
+
+### Test data to dev
+
+```bash
+./scripts/upload-tiles.sh dev        # the -test archives → squiggly-maps-dev
+./scripts/upload-style.sh dev        # the style, pointed at dev.tweed.nz and the test archives
+./scripts/deploy-worker.sh dev       # only when the worker code changed
+```
+
+Every upload is multipart (`--s3-upload-cutoff 0`, 64 MB parts), even for a
+15 MB test archive, so dev's ETags take the same `<hash>-<parts>` form as
+production's and the version code is derived the same way
+([[CACHING#^assumption-2|Assumption 2]]). Verify on dev:
+
+```bash
+curl -s https://dev.tweed.nz/                                   # exactly the test archives
+curl -sD- -o /dev/null https://dev.tweed.nz/squiggly.v1.terrain-test.json | grep -i etag   # ends in -<parts>
+R2_PUBLIC_URL=https://dev.tweed.nz ./scripts/preview.sh         # real browser, real edge
+```
+
+### Real archives to production
+
+```bash
+./scripts/upload-tiles.sh production --dry-run   # check what would go, then without --dry-run
+./scripts/upload-style.sh production
+```
+
+`upload-tiles.sh production` uploads every non-test archive in `tiles/`; rclone
+skips unchanged ones. To upload just the archive that changed, the explicit form
 leaves no doubt:
 
 ```bash
 source .env
 rclone copyto tiles/squiggly.v1.terrain.pmtiles \
-  "$R2_REMOTE:$R2_BUCKET/squiggly.v1.terrain.pmtiles" --progress --s3-chunk-size 64M
+  "$R2_REMOTE:$R2_BUCKET_PRODUCTION/squiggly.v1.terrain.pmtiles" \
+  --progress --s3-upload-cutoff 0 --s3-chunk-size 64M
 ```
 
-Keep `--s3-chunk-size 64M`. The ETag depends on the chunk size, and the tile
-version code is taken from the ETag ([[CACHING#^assumption-2|Assumption 2]]).
+Keep the 64 MB part size. A multipart ETag depends on it, and the tile version
+code is taken from the ETag.
 
-> [!danger] There is no staging bucket
-> dev and production read the same R2 bucket, so the moment an upload completes
-> it is live on both. Tiles at the new version are cached `immutable` for a year,
-> so a bad archive pins itself until the next upload
+> [!danger] There is no staging for production archives
+> Dev holds test data, not a copy of production, so nothing previews a new
+> production archive: the moment an upload to `squiggly-maps-v1` completes, it is
+> live. Tiles at the new version are cached `immutable` for a year, so a bad
+> archive pins itself until the next upload
 > ([[CACHING#Hazard: a bad deploy pins itself for a year]]). Steps 1–6 are the
-> only gate.
+> only gate for an archive. New *worker code* is different: run it against
+> production's real archives first with
+> `./scripts/deploy-worker.sh --local-remote production` ([[#4 · Worker]]).
 
 Nothing else needs to happen after an upload: no worker redeploy, no style
 upload, no purge. The new ETag moves every tile to a new URL. The worker notices
 within 60 s, and TileJSON's 5-minute cache does the rest
 ([[CACHING#Versioning and redeploys]]).
-
-Verify against dev:
-
-```bash
-curl -s https://dev.tweed.nz/squiggly.v1.terrain.json      # new version in "tiles", bounds, attribution
-curl -sD- -o /dev/null https://dev.tweed.nz/squiggly.v1.terrain/<version>/8/210/151.png \
-  | grep -iE '^HTTP|x-tile|content-type'                    # Perth: 200 + image/png, not 204
-R2_PUBLIC_URL=https://dev.tweed.nz ./scripts/preview.sh     # real browser, real worker
-```
 
 **Rollback** means re-uploading the previous archive from
 `datasets/tmp/previous/` the same way. It gets a new ETag, so it's a forward move

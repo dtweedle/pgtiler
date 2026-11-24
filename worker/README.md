@@ -155,30 +155,41 @@ only `wrangler dev --remote` proves it end to end against R2.
 ./scripts/deploy-worker.sh dev             # deploy to dev.tweed.nz
 ./scripts/deploy-worker.sh production      # deploys, but no hostname yet — see Custom domain
 ./scripts/deploy-worker.sh --local         # run on :8787, local R2 emulation
-./scripts/deploy-worker.sh --local-remote  # run on :8787, real R2 bucket
+./scripts/deploy-worker.sh --local-remote  # run on :8787, the real dev bucket, read-only
+./scripts/deploy-worker.sh --local-remote production   # … the real production bucket, read-only
 ```
 
 First time: `cd worker && npx wrangler login`.
 
-`dev` and `production` are configured identically in `wrangler.toml` and read
-the same bucket, so dev exercises the real archives and their multipart ETags.
+`dev` and `production` run the same code and vars, but each reads its own
+bucket and they never share a file:
+
+- **dev** reads `squiggly-maps-dev`, which holds only the test data: the same
+  test archives the sandbox serves, and a style pointed at them. It shows
+  test changes on the real edge and Workers runtime.
+- **production** reads `squiggly-maps-v1`, the real archives. It never
+  receives test data.
+
+Publishing names its environment (`upload-tiles.sh dev|production`), and every
+upload is multipart, so dev's small test archives carry the same
+`<hash>-<parts>` ETags as production's.
 
 Dev is on `dev.tweed.nz`, the development subdomain, with `workers_dev` off
 so the worker answers on exactly one hostname. Edge caching works there —
 `X-Tile-Cache` goes `miss` then `hit`, with `CF-Cache-Status: HIT` alongside.
-The only thing dev does not reproduce is the production hostname itself.
+Dev doesn't reproduce the production hostname or the real archives. To run new
+worker code against production's real archives before deploying it, use
+`--local-remote production`.
 
 | | Multipart ETags | Edge caching |
 |---|:---:|:---:|
 | `--local` | ✗ (single-part MD5) | ✓ |
-| `dev` (dev.tweed.nz) | ✓ | ✓ |
+| `--local-remote` (dev or production bucket) | ✓ | untested (runs on Cloudflare's preview) |
+| `dev` (dev.tweed.nz, test data) | ✓ | ✓ |
 | `production` | ✓ | ✓ |
 
 **dev.tweed.nz is currently unprotected** — see Open questions in
-`docs/CACHING.md`. That is the
-point: dev exercises the real archives, including their multipart ETags, which
-no local emulation reproduces. The worker only reads, so pointing dev at
-production data is safe.
+`docs/CACHING.md`. It serves only the test archives, never production data.
 
 Both deploy targets run `typecheck` and `test` first and abort on failure.
 
@@ -233,9 +244,10 @@ every `tiles/*-test.pmtiles`, starts the worker and opens the preview against it
 TileJSON built from the request origin would send clients to the real dev
 worker for tiles. Arguments after `--local` go on to `wrangler dev`.
 
-`--local-remote` skips the seeding and reads the real bucket instead — slower,
-but the only local mode that exercises production archives and their multipart
-ETags.
+`--local-remote` skips the seeding and reads a real bucket instead, read-only:
+dev's by default, or production's with `--local-remote production`. It's slower,
+but it exercises uploaded archives and their multipart ETags, and the production
+form is how new worker code meets the real archives before it's deployed.
 
 ## Config (`wrangler.toml`)
 

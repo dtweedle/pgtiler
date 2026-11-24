@@ -17,9 +17,10 @@ Shell scripts for downloading data, generating tiles, and running local services
 | `test-config.sh` | Shared configuration for `--test` mode (single Bright, VIC tile) |
 | `preview.sh` | Starts a local HTTP server for the preview page. `R2_PUBLIC_URL=<url> ./scripts/preview.sh` points it at a deployed worker |
 | `sandbox.sh` | The test area, served the way production serves it. Builds any missing test archive (fetching only the test DEM tile if needed), resets the local worker's R2 emulation and loads the `-test` archives into it, then runs the worker on :8787 and the preview on :8080 against it. Ctrl-C stops both. `--rebuild` clears the cached test intermediates and regenerates the archives |
-| `upload-tiles.sh` | Uploads every non-test `squiggly.v1.*.pmtiles` in `tiles/` to the R2 bucket via rclone, in 64 MB parts |
+| `upload-tiles.sh` | `upload-tiles.sh dev\|production`. `dev` uploads exactly the test archives to the dev bucket; `production` uploads every other `squiggly.v1.*.pmtiles` to the production bucket. Always multipart (64 MB parts, even for small files), so dev's ETags take production's form. Extra arguments, such as `--dry-run`, go to rclone |
 | `deploy-worker.sh` | Deploys the Cloudflare Worker in `worker/` that serves tiles from those archives, after its typecheck and tests pass. Takes `dev` \| `production` \| `--local` \| `--local-remote`; arguments after the local modes go to `wrangler dev`. Production has no hostname yet (see [worker/README.md](../worker/README.md#custom-domain)) |
-| `upload-style.sh` | Uploads `styles/squiggly-outdoor.json` to `styles/squiggly-outdoor.json` in R2, with its source URLs rewritten to `R2_PUBLIC_URL`. The worker serves it at `{R2_PUBLIC_URL}/styles/squiggly-outdoor.json` |
+| `upload-style.sh` | `upload-style.sh dev\|production`. Uploads `styles/squiggly-outdoor.json` to `styles/squiggly-outdoor.json` in that environment's bucket, with its source URLs rewritten to `DEV_URL` or `PRODUCTION_URL`; for dev, each archive is also swapped for its `-test` counterpart. The worker serves it at `{URL}/styles/squiggly-outdoor.json` |
+| `environment.sh` | Sourced by both upload scripts, not run directly: takes `dev` or `production`, reads that environment's bucket and URL from `.env`, and refuses anything missing or ambiguous before uploading |
 
 ## Running order
 

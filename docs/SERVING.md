@@ -232,11 +232,13 @@ Terrain appears twice deliberately: once feeding the `hillshade` layer (shaded
 relief drawn into the map) and once feeding the top-level `terrain` block (3D
 elevation of the whole scene). Same archive, two consumers.
 
-`upload-style.sh` rewrites the host in these URLs to `R2_PUBLIC_URL` and uploads
-the result to `styles/squiggly-outdoor.json` in the bucket, where the worker serves
-it at `{R2_PUBLIC_URL}/styles/squiggly-outdoor.json`. That's the URL clients load
-the style from, so the style, its TileJSON and its tiles all come from one host.
-The same style file serves dev and production. It can't serve local Martin, whose
+`upload-style.sh dev|production` rewrites the host in these URLs to that
+environment's URL and uploads the result to `styles/squiggly-outdoor.json` in that
+environment's own bucket, where its worker serves it at
+`{URL}/styles/squiggly-outdoor.json`. That's the URL clients load the style from,
+so the style, its TileJSON and its tiles all come from one host. The same style
+file serves both environments; for dev each archive is swapped for its `-test`
+counterpart, since dev holds only the test data. It can't serve local Martin, whose
 URLs have a different shape, shown next. The preview's Stylesheets options load
 the files unrewritten, pointing at `maps.tweed.nz`, so they show no squiggly tiles
 until that host moves to the worker.

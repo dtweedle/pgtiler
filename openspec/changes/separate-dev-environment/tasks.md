@@ -2,8 +2,8 @@
 
 ## 1. Configuration
 
-- [ ] 1.1 Bind dev to `squiggly-maps-dev` in `worker/wrangler.toml`, leaving production on `squiggly-maps-v1`, and rewrite the file's header comment, which describes the shared bucket as deliberate. Verify with `npx wrangler deploy --env dev --dry-run` and `--env production --dry-run`: the R2 binding each lists is the right bucket. Nothing is uploaded.
-- [ ] 1.2 Rewrite `.env.example`:
+- [x] 1.1 Bind dev to `squiggly-maps-dev` in `worker/wrangler.toml`, leaving production on `squiggly-maps-v1`, and rewrite the file's header comment, which describes the shared bucket as deliberate. Verify with `npx wrangler deploy --env dev --dry-run` and `--env production --dry-run`: the R2 binding each lists is the right bucket. Nothing is uploaded.
+- [x] 1.2 Rewrite `.env.example`:
   - `R2_REMOTE`, `R2_BUCKET_DEV`, `R2_BUCKET_PRODUCTION`, `DEV_URL` and `PRODUCTION_URL`, each with a one-line comment;
   - `R2_PUBLIC_URL` kept only as the preview's target.
 
@@ -11,7 +11,7 @@
 
 ## 2. Publishing per environment
 
-- [ ] 2.1 Add `scripts/environment.sh`, sourced by both upload scripts. It:
+- [x] 2.1 Add `scripts/environment.sh`, sourced by both upload scripts. It:
   - reads `.env`;
   - takes `dev` or `production` as the first argument;
   - sets that environment's bucket and URL;
@@ -19,7 +19,7 @@
   - prints the bucket it's about to write to.
 
   Verify each failure case exits non-zero before any `rclone` call, using a throwaway `.env` in a temp copy of the scripts.
-- [ ] 2.2 Rework `scripts/upload-tiles.sh <env>`:
+- [x] 2.2 Rework `scripts/upload-tiles.sh <env>`:
   - `dev` uploads exactly `tiles/squiggly.v1.*-test.pmtiles`;
   - `production` uploads `squiggly.v1.*.pmtiles` without them;
   - both use `--s3-upload-cutoff 0 --s3-chunk-size 64M`;
@@ -27,20 +27,20 @@
   - the closing message prints the TileJSON URLs on that environment's host.
 
   Verify with `--dry-run` against your remote: `dev` lists only the three `-test` archives into `squiggly-maps-dev`, and `production` only the three full ones into `squiggly-maps-v1`.
-- [ ] 2.3 Rework `scripts/upload-style.sh <env>`:
+- [x] 2.3 Rework `scripts/upload-style.sh <env>`:
   - rewrite the host to `DEV_URL` or `PRODUCTION_URL`;
   - for `dev`, also map each `squiggly.v1.<layer>.json` source to `squiggly.v1.<layer>-test.json`;
   - upload to that environment's bucket at `styles/squiggly-outdoor.json`;
   - pass extra arguments through to `rclone`.
 
   Verify with `--dry-run`: the dev rewrite references only `https://dev.tweed.nz/squiggly.v1.*-test.json`, and the production one only `https://maps.tweed.nz/squiggly.v1.*.json`.
-- [ ] 2.4 Update `scripts/SCRIPTS.md`'s rows for both upload scripts, and `CLAUDE.md`'s common commands, to show the environment argument. Verify the documented commands match the scripts' usage text.
+- [x] 2.4 Update `scripts/SCRIPTS.md`'s rows for both upload scripts, and `CLAUDE.md`'s common commands, to show the environment argument. Verify the documented commands match the scripts' usage text.
 
 ## 3. Local tooling
 
-- [ ] 3.1 Change `scripts/sandbox.sh`'s local bucket to `squiggly-maps-dev`, matching dev's binding. Verify `./scripts/sandbox.sh` starts, and its index check passes with the three test archives.
+- [x] 3.1 Change `scripts/sandbox.sh`'s local bucket to `squiggly-maps-dev`, matching dev's binding. Verify `./scripts/sandbox.sh` starts, and its index check passes with the three test archives.
 - [ ] 3.2 Give `scripts/deploy-worker.sh --local-remote` an optional target: `dev` (the default) or `production`, which runs `wrangler dev --env production --remote`. Any further arguments still go to `wrangler dev`. Verify `--local-remote production` serves `http://localhost:8787/` listing the production archives read from `squiggly-maps-v1`. If wrangler refuses because production has no route and `workers_dev = false`, record that and use the fallback from the design: a local config binding the production bucket.
-- [ ] 3.3 Update the docs, bumping each note's `updated` date:
+- [x] 3.3 Update the docs, bumping each note's `updated` date:
   - **`docs/DEVELOPING.md`:**
     - the abstract and the step 7 box in the diagram;
     - "4 · Worker", for the `--local-remote` targets;

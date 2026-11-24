@@ -1,11 +1,16 @@
-# Two deploy targets, deliberately identical in configuration.
+# Two deploy targets, the same code and vars, each with its own bucket.
 #
-#   dev         → dev.tweed.nz (currently unprotected — see docs/CACHING.md)
-#   production  → maps.tweed.nz (once the custom domain is moved off the bucket)
+#   dev         → dev.tweed.nz, bucket squiggly-maps-dev: the sandbox's test data
+#   production  → maps.tweed.nz (once the custom domain is moved off the bucket),
+#                 bucket squiggly-maps-v1: the real archives
 #
-# Both read the same R2 bucket and carry the same vars, so dev exercises the real
-# archives — including their multipart ETags, which a local emulation cannot
-# reproduce. The worker only ever reads, so pointing dev at production data is safe.
+# They never share a bucket or a file: dev shows the local sandbox's test areas on
+# the real edge and runtime, and nothing published to dev reaches production.
+# Uploads to both are multipart, so dev archives carry production's ETag form.
+# See openspec/specs/serving/environments and docs/DEVELOPING.md.
+#
+# Local runs (deploy-worker.sh --local, sandbox.sh) use the dev config; Miniflare
+# names its local bucket after dev's bucket_name.
 #
 # Deploy with ./scripts/deploy-worker.sh dev | production — never a bare
 # `wrangler deploy`, which would target production.
@@ -37,9 +42,11 @@ workers_dev = false
 pattern = "dev.tweed.nz"
 custom_domain = true
 
+# Dev's own bucket, holding only the test data (upload-tiles.sh dev). Never
+# point this at the production bucket.
 [[env.dev.r2_buckets]]
 binding = "BUCKET"
-bucket_name = "squiggly-maps-v1"
+bucket_name = "squiggly-maps-dev"
 
 [env.dev.vars]
 ALLOWED_ARCHIVES = "squiggly.v1.base,squiggly.v1.contours,squiggly.v1.terrain,squiggly.v1.base-test,squiggly.v1.contours-test,squiggly.v1.terrain-test"
