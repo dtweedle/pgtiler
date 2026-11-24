@@ -87,11 +87,9 @@ ARCHIVE_TTL_SECONDS = "60"
 
 CORS_ORIGIN = "*"
 
-# Serve on the custom domain instead of *.workers.dev.
-#
-# NOTE: maps.tweed.nz currently points at the R2 bucket. Remove that R2 custom
-# domain binding first (R2 → bucket → Settings → Custom Domains), then uncomment:
-#
-# [[env.production.routes]]
-# pattern = "maps.tweed.nz"
-# custom_domain = true
+# Serve on the custom domain instead of *.workers.dev. maps.tweed.nz was the R2
+# bucket's own public domain until 2026-11-24; that binding was removed
+# (wrangler r2 bucket domain remove) so the worker could take the hostname.
+[[env.production.routes]]
+pattern = "maps.tweed.nz"
+custom_domain = true

@@ -12,7 +12,7 @@ related:
   - "[[SERVING]]"
   - "[[worker/README]]"
   - "[[scripts/SCRIPTS]]"
-updated: 2026-11-23
+updated: 2026-11-24
 ---
 
 # Developing
@@ -258,10 +258,10 @@ The sidebar has option groups: **Maps**, **Contours**, **Hillshade**,
 from its index (see [[#7 · Publish]]). Details are in
 [[preview/PREVIEW]].
 
-> [!note] Stylesheets show no squiggly tiles yet
-> They load `styles/*.json` as-is, and those point at `maps.tweed.nz`, which is
-> still the R2 bucket, not the worker. Use the Maps, Contours, Hillshade and
-> Terrain options to look at a build.
+> [!note] Stylesheets read production
+> They load `styles/*.json` as-is, and those point at `maps.tweed.nz`, the
+> production worker, so they show production's archives, not your local build.
+> Use the Maps, Contours, Hillshade and Terrain options to look at a build.
 
 What to look for:
 
@@ -366,6 +366,13 @@ line or two for seams.
 
 Dev and production each have their own bucket, and every publishing command names
 one (`openspec/specs/serving/environments/` has the rules):
+
+> [!warning] Not yet: dev still serves production's archives
+> Until every client has moved from `dev.tweed.nz` to `maps.tweed.nz`, dev stays
+> bound to `squiggly-maps-v1` (see `worker/wrangler.toml`). Binding it to the test
+> bucket early took users' tiles away on 2026-11-24. `upload-tiles.sh dev` still
+> fills `squiggly-maps-dev`, but nothing serves it yet. What follows is how it
+> works once dev has switched.
 
 - **dev** (`dev.tweed.nz`, bucket `squiggly-maps-dev`) holds the test data and
   nothing else: the same test archives the sandbox serves, plus a style pointed at

@@ -153,7 +153,7 @@ only `wrangler dev --remote` proves it end to end against R2.
 ```bash
 # from the repo root
 ./scripts/deploy-worker.sh dev             # deploy to dev.tweed.nz
-./scripts/deploy-worker.sh production      # deploys, but no hostname yet — see Custom domain
+./scripts/deploy-worker.sh production      # deploy to maps.tweed.nz
 ./scripts/deploy-worker.sh --local         # run on :8787, local R2 emulation
 ./scripts/deploy-worker.sh --local-remote  # run on :8787, the real dev bucket, read-only
 ./scripts/deploy-worker.sh --local-remote production   # … the real production bucket, read-only
@@ -209,28 +209,29 @@ Check the deployed triggers, not just the config, when a hostname surprises you.
 
 ### Custom domain
 
-`maps.tweed.nz` currently resolves to the R2 bucket's public domain. To move it
-to the worker:
+`maps.tweed.nz` was the R2 bucket's public domain until 2026-11-24, when it
+moved to the production worker. Steps 1–4 are done; 5 and 6 remain:
 
-1. `R2_PUBLIC_URL=https://maps.tweed.nz ./scripts/upload-style.sh` — puts the
+1. ✓ `./scripts/upload-style.sh production` — puts the
    style at `styles/squiggly-outdoor.json` in the bucket, where the worker will
    serve it.
-2. Cloudflare dashboard → R2 → `squiggly-maps-v1` → Settings → **remove** the
-   `maps.tweed.nz` custom domain (and disable public access — the worker reads
-   through its R2 binding, the bucket does not need to be public).
-3. Uncomment the `[[env.production.routes]]` block in `wrangler.toml`.
-4. `./scripts/deploy-worker.sh production`
-5. Switch clients to `https://maps.tweed.nz/styles/squiggly-outdoor.json`. The old
+2. ✓ `npx wrangler r2 bucket domain remove squiggly-maps-v1 --domain maps.tweed.nz`
+   — the bucket no longer has a public domain; the worker reads it through its R2
+   binding.
+3. ✓ The `[[env.production.routes]]` block in `wrangler.toml` is active.
+4. ✓ `./scripts/deploy-worker.sh production` (version `09401734`).
+5. Move clients from `dev.tweed.nz` to `maps.tweed.nz` (same API, same archives,
+   same version codes). The style is at `/styles/squiggly-outdoor.json`; the old
    bucket-root URL, `/squiggly-outdoor.json`, now parses as TileJSON for an
-   archive called `squiggly-outdoor` and 404s.
+   archive called `squiggly-outdoor` and 404s. Only once `dev.tweed.nz` has no
+   client traffic does dev move to the test bucket.
 6. Delete the root `squiggly-outdoor.json` object from the bucket
-   (`rclone deletefile r2:squiggly-maps-v1/squiggly-outdoor.json`), once nothing
-   loads it.
+   (`rclone deletefile r2:squiggly-maps-v1/squiggly-outdoor.json`). It used
+   `pmtiles://` sources and is no longer reachable without a public domain.
 
-Until then the production worker isn't reachable at all: `workers_dev` is off
-and it has no route. Only dev serves tiles. `styles/*.json` and `.env`'s
-`R2_PUBLIC_URL` already name `maps.tweed.nz`, so they return 404s until this is
-done.
+Rollback: remove the worker's custom domain in the dashboard (Workers → `pgtiler-tiles` →
+Domains & Routes) and re-add the bucket's with
+`npx wrangler r2 bucket domain add squiggly-maps-v1 --domain maps.tweed.nz --zone-id 5ecbde192cc98e7c2fbb2d6984f3ab31`.
 
 ## Local dev
 

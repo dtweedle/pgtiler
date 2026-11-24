@@ -12,7 +12,7 @@ related:
   - "[[GENERATION]]"
   - "[[GLOSSARY]]"
   - "[[worker/README]]"
-updated: 2026-11-23
+updated: 2026-11-24
 ---
 
 # Serving
@@ -42,7 +42,7 @@ flowchart LR
 |---|---|---|
 | Server | Martin (`docker compose`) | Cloudflare Worker (`worker/`) |
 | Storage | `tiles/` on disk | R2 bucket `squiggly-maps-v1` |
-| Host | `localhost:3000` | `maps.tweed.nz` (intended — today only `dev.tweed.nz` runs the worker) |
+| Host | `localhost:3000` | `maps.tweed.nz` (`dev.tweed.nz` serves the same archives until clients have moved) |
 | Source of truth for a source ID | filename | R2 object key |
 
 Martin auto-discovers any `.pmtiles` or `.mbtiles` file in `tiles/` and uses the

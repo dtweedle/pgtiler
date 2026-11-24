@@ -51,10 +51,9 @@ R2_PUBLIC_URL=https://dev.tweed.nz ./scripts/preview.sh
 
 `./scripts/sandbox.sh` points it at a local worker serving the test archives; see `docs/DEVELOPING.md`.
 
-> **The Stylesheets options load no squiggly tiles at the moment.** The style
-> files' sources point at `https://maps.tweed.nz`, which is still the R2 bucket
-> rather than the worker, so every TileJSON request 404s. They'll work once
-> `maps.tweed.nz` moves to the worker (see `worker/README.md`).
+> **The Stylesheets options show production.** The style files' sources point at
+> `https://maps.tweed.nz`, the production worker, so they draw production's
+> archives rather than a local build.
 
 ## Styling
 

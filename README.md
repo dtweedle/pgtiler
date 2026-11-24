@@ -141,9 +141,9 @@ archives. Every publishing command names its environment.
 5. `./scripts/deploy-worker.sh production`
 6. `./scripts/upload-style.sh dev|production` — the style, pointed at that environment's host and archives
 
-> **Not live yet:** `maps.tweed.nz` still points at the R2 bucket, not the
-> worker, and the production worker has no hostname until it's moved. Only
-> `dev.tweed.nz` serves tiles today. Steps in
+> **Live on `maps.tweed.nz`** since 2026-11-24. `dev.tweed.nz` still serves the
+> same production archives until every client has moved to `maps.tweed.nz`; then
+> dev switches to its test-only bucket. See
 > [worker/README.md](worker/README.md#custom-domain).
 
 Point clients at `{host}/{archive}.json` (TileJSON), never at tile paths or the
