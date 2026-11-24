@@ -93,7 +93,7 @@ Groups 1–9 change only local files, the local sandbox and the repo. Group 10 t
 
 ## 4. Terrain per region
 
-- [ ] 4.1 Make `generate-terrain-tiles.sh` build each selected region in turn:
+- [x] 4.1 Make `generate-terrain-tiles.sh` build each selected region in turn:
   - intermediates are `datasets/tmp/<region>-dem-clean.tif` and `<region>-terrain.mbtiles`;
   - the archive is `tiles/squiggly.v1.terrain.<region>.pmtiles`, with the metadata name `squiggly.v1.terrain.<region>`;
   - the merge step takes the region's outer box as its extent (`gdalwarp -te`), aligned to the DEM's pixel grid so nothing is resampled. Cells outside the rectangles, and ocean cells with no DEM tile, become 0, and the bounds are the box;
@@ -103,7 +103,7 @@ Groups 1–9 change only local files, the local sandbox and the repo. Group 10 t
   - `--test` builds both test archives;
   - `pmtiles show` gives `test-kosciuszko` the bounds 148–149°E, 37–36°S, to within half a pixel;
   - with its VRT moved aside, the script prints the download command.
-- [ ] 4.2 Port `check-terrain.py` to `scripts/check-terrain.ts`. It keeps the same checks and output: metadata, coverage per zoom, spot heights, the spike scan and the exit status. It differs in three ways:
+- [x] 4.2 Port `check-terrain.py` to `scripts/check-terrain.ts`. It keeps the same checks and output: metadata, coverage per zoom, spot heights, the spike scan and the exit status. It differs in three ways:
   - `--region <id>` opens `datasets/tmp/<id>-terrain.mbtiles`, read-only, with `node:sqlite`; a path also works;
   - spot heights and sea points come from `regions.yaml`;
   - `--at` and `--sample` stay.
@@ -113,8 +113,8 @@ Groups 1–9 change only local files, the local sandbox and the repo. Group 10 t
   - before deleting the Python script, both versions report the same heights for the same `--at` points on the `test-bright` build;
   - on `test-kosciuszko`, Kosciuszko decodes to about 2228 m with nothing flagged;
   - the MBTiles checksum is unchanged by a run.
-- [ ] 4.3 Check that a cell outside the rectangles is 0 m in a real build. Use a scratch `REGIONS_FILE` with an L-shaped region: three cells of a 2×2 box, as in the spike. Build it, decode a point in the fourth cell with `check-terrain.ts --at`, then delete the scratch outputs. Verify the point decodes to 0 m and a point in a data cell doesn't.
-- [ ] 4.4 Update the docs:
+- [x] 4.3 Check that a cell outside the rectangles is 0 m in a real build. Use a scratch `REGIONS_FILE` with an L-shaped region: three cells of a 2×2 box, as in the spike. Build it, decode a point in the fourth cell with `check-terrain.ts --at`, then delete the scratch outputs. Verify the point decodes to 0 m and a point in a data cell doesn't.
+- [x] 4.4 Update the docs:
   - `docs/GENERATION.md`'s terrain section: per-region names, the box extent, the pixel-grid alignment, the check command;
   - `docs/DEVELOPING.md`'s check step and test mode;
   - `CLAUDE.md`'s commands.

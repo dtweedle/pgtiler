@@ -24,8 +24,9 @@ and backlinks. On GitHub those links show as plain text.
 
 - [Docker](https://docs.docker.com/get-docker/) and Docker Compose — every geospatial tool runs in a container
 - [AWS CLI](https://aws.amazon.com/cli/) — Copernicus DEM download, no AWS account needed
-- [Python 3](https://www.python.org/) — preview server and `check-terrain.py`
-- [rclone](https://rclone.org/) and [Node.js / npm](https://nodejs.org/) — only for publishing (R2 uploads, the worker)
+- [Python 3](https://www.python.org/) — preview server
+- [Node.js](https://nodejs.org/) 25 or later, with npm — the TypeScript tooling in `scripts/` (regions, styles, `check-terrain.ts`) and the worker
+- [rclone](https://rclone.org/) — only for publishing (R2 uploads)
 - **Disk:** ~2.4 GB for the OSM extract and Planetiler's downloads, ~27 GB Copernicus DEM (868 tiles), ~58 GB of archives (52 GB of it terrain). A full-Australia terrain build needs about another 175 GB while it runs. See [DEVELOPING.md](docs/DEVELOPING.md#5--pre-flight-and-the-full-build).
 
 ## Quick start
@@ -72,15 +73,15 @@ pgtiler/
 │   └── tmp/                             # Intermediate build artifacts — gitignored
 │       ├── contours/                    # GeoJSON contour files (per tile)
 │       ├── contours.mbtiles             # Intermediate vector tiles
-│       ├── australia-dem-clean.tif      # Merged DEM for terrain (~24 GB)
-│       └── australia-terrain.mbtiles    # Intermediate RGB terrain tiles (~49 GB)
+│       ├── <region>-dem-clean.tif       # Merged DEM per region (~24 GB for australia)
+│       └── <region>-terrain.mbtiles     # Intermediate RGB terrain tiles (~49 GB for australia)
 ├── regions.yaml                         # Where the map has detail: one entry per region
 ├── docker/
 │   └── tippecanoe.Dockerfile            # Custom tippecanoe build
 ├── tiles/                               # Final tile archives served by Martin — gitignored
 │   ├── squiggly.v1.base.pmtiles         # OSM base map vector tiles
 │   ├── squiggly.v1.contours.pmtiles     # Vector contour lines
-│   └── squiggly.v1.terrain.pmtiles      # RGB-encoded terrain (hillshade + 3D)
+│   └── squiggly.v1.terrain.<region>.pmtiles  # RGB-encoded terrain per region (hillshade)
 ├── build/                               # Generated style sets (generate-styles.ts) — gitignored
 ├── styles/                              # Style templates; generate-styles.ts makes the served styles
 │   ├── squiggly-outdoor.json
@@ -114,7 +115,8 @@ pgtiler/
 │   ├── upload-tiles.sh                  # Upload production tiles to Cloudflare R2
 │   ├── deploy-worker.sh                 # Deploy / run the tile worker
 │   ├── upload-style.sh                  # Upload style JSON to R2
-│   ├── check-terrain.py                 # Verify a terrain build before upload
+│   ├── check-terrain.ts                 # Verify a terrain build before upload (node)
+│   ├── terrain-extent.ts                # A region's box on the DEM's pixel grid (node)
 │   ├── test-config.sh                   # Shared test mode configuration
 │   ├── preview.sh                       # Start local preview server
 │   ├── sandbox.sh                       # Test area via the local worker + preview

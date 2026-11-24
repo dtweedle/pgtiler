@@ -20,13 +20,14 @@ This directory holds the raw data sources used to build tiles for the tiling ser
 | `tmp/smoothed-dem/*.tif` | Smoothed DEM tiles for contour tracing, deleted when the run finishes |
 | `tmp/contours/*.geojson` | Intermediate contour line files (one per DEM tile) |
 | `tmp/contours.mbtiles` | Intermediate contour vector tiles |
-| `tmp/australia-dem-clean.tif` | All of Australia merged into one GeoTIFF for terrain, ~24 GB |
-| `tmp/australia-terrain.mbtiles` | Intermediate RGB-encoded terrain tiles, ~49 GB |
+| `tmp/<region>-dem-clean.tif` | A region's DEM merged into one GeoTIFF over its box, for terrain; ~24 GB for `australia` |
+| `tmp/<region>-terrain.mbtiles` | A region's intermediate RGB-encoded terrain tiles; ~49 GB for `australia` |
 | `tmp/pmtiles*` | `pmtiles convert`'s temp file while terrain converts, about the MBTiles' size |
 | `tmp/previous/` | The last terrain archive, kept for rollback before a full build |
 
-`--test` builds add `-test` copies of most of these (`tmp/contours-test/`,
-`tmp/australia-terrain-test.mbtiles`, …).
+`--test` builds the test regions' own copies (`tmp/test-bright-terrain.mbtiles`,
+…), and contours' `-test` copies (`tmp/contours-test/`) until contours move to
+the test regions too.
 
 ## Adding a new data source
 

@@ -10,8 +10,17 @@ set -euo pipefail
 #   elevation = (R × 256 + G + B / 256) - 32768
 #
 # Uses the gdal, rgbify and pmtiles Docker services.
-# Input:    datasets/sources/australia-terrain.vrt (built by build-vrts.sh)
-# Output:   tiles/squiggly.v1.terrain.pmtiles
+#
+# Usage:
+#   ./scripts/generate-terrain-tiles.sh                  Every production region (regions.yaml)
+#   ./scripts/generate-terrain-tiles.sh --region <id>    One region
+#   ./scripts/generate-terrain-tiles.sh --test           The test regions
+#
+# For each selected region:
+#   Input:    datasets/sources/<region>-terrain.vrt (built by build-vrts.sh)
+#   Output:   tiles/squiggly.v1.terrain.<region>.pmtiles
+# covering the region's outer box. Cells in the box outside its rectangles, and
+# open ocean, encode as 0 m, which draws no hillshade (docs/REGIONS.md).
 #
 # Environment:
 #   RGBIFY_WORKERS  rio-rgbify worker processes (default: CPUs available to Docker)
@@ -19,35 +28,15 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-# ── Test mode ────────────────────────────────────────────────────────────
-TEST_MODE=false
-if [[ "${1:-}" == "--test" ]]; then
-    TEST_MODE=true
-    source "$SCRIPT_DIR/test-config.sh"
+source "$SCRIPT_DIR/regions.sh"
+parse_selection "$@"
+if ((${#EXTRA_ARGS[@]} > 0)); then
+    case "${EXTRA_ARGS[0]}" in
+        -h|--help) sed -n '/^# Usage:/,/^$/p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        *) echo "Error: unknown argument '${EXTRA_ARGS[0]}'."; exit 1 ;;
+    esac
 fi
-
-if $TEST_MODE; then
-    SUFFIX="$TEST_SUFFIX"
-else
-    SUFFIX=""
-fi
-
-VRT_HOST="$PROJECT_DIR/datasets/sources/australia-terrain${SUFFIX}.vrt"
-VRT_CONTAINER="/data/datasets/sources/australia-terrain${SUFFIX}.vrt"
-
-CLEAN_TIF_HOST="$PROJECT_DIR/datasets/tmp/australia-dem${SUFFIX}-clean.tif"
-CLEAN_TIF_CONTAINER="/data/datasets/tmp/australia-dem${SUFFIX}-clean.tif"
-
-MBTILES_CONTAINER="/data/datasets/tmp/australia-terrain${SUFFIX}.mbtiles"
-MBTILES_HOST="$PROJECT_DIR/datasets/tmp/australia-terrain${SUFFIX}.mbtiles"
-
-PMTILES_CONTAINER="/data/tiles/squiggly.v1.terrain${SUFFIX}.pmtiles"
-PMTILES_HOST="$PROJECT_DIR/tiles/squiggly.v1.terrain${SUFFIX}.pmtiles"
-
-# convert writes here first and the result is moved into tiles/ only once it is
-# complete, so the archive Martin is serving stays intact until then.
-STAGED_PMTILES_CONTAINER="/data/datasets/tmp/squiggly.v1.terrain${SUFFIX}.pmtiles"
-STAGED_PMTILES_HOST="$PROJECT_DIR/datasets/tmp/squiggly.v1.terrain${SUFFIX}.pmtiles"
+read_lines REGION_IDS regions ids
 
 MIN_ZOOM=0
 MAX_ZOOM=12
@@ -55,7 +44,6 @@ MAX_ZOOM=12
 # Written into the archive metadata. rio-rgbify sets none of this itself, so
 # without it TileJSON has no attribution, an empty name and whole-world bounds.
 # Copernicus requires attribution; this matches the contour archive's.
-ARCHIVE_NAME="squiggly.v1.terrain${SUFFIX}"
 ARCHIVE_DESCRIPTION="Copernicus GLO-30 DEM, terrarium-encoded"
 ATTRIBUTION="© Copernicus DEM"
 
@@ -101,27 +89,66 @@ db.close()
 '
 
 # ── Preflight checks ──────────────────────────────────────────────────────
+# Every selected region's VRT, before building any of them.
 
-if [[ ! -f "$VRT_HOST" ]]; then
-    echo "Error: VRT not found at $VRT_HOST"
-    echo "Run ./scripts/download-copernicus-dem.sh first."
-    exit 1
-fi
+for region in "${REGION_IDS[@]}"; do
+    if [[ ! -f "$PROJECT_DIR/datasets/sources/${region}-terrain.vrt" ]]; then
+        echo "Error: VRT not found at datasets/sources/${region}-terrain.vrt"
+        echo "Run ./scripts/download-copernicus-dem.sh --region ${region} first."
+        exit 1
+    fi
+done
 
 mkdir -p "$PROJECT_DIR/datasets/tmp"
 mkdir -p "$PROJECT_DIR/tiles"
 
-# ── Step 1: Create clean VRT with nodata ─────────────────────────────────
+# Steps 1–4 run once per region. The loop body is left unindented so each
+# step reads as before; it closes just above the summary.
+for REGION in "${REGION_IDS[@]}"; do
+
+VRT_CONTAINER="/data/datasets/sources/${REGION}-terrain.vrt"
+
+CLEAN_TIF_HOST="$PROJECT_DIR/datasets/tmp/${REGION}-dem-clean.tif"
+CLEAN_TIF_CONTAINER="/data/datasets/tmp/${REGION}-dem-clean.tif"
+
+MBTILES_CONTAINER="/data/datasets/tmp/${REGION}-terrain.mbtiles"
+MBTILES_HOST="$PROJECT_DIR/datasets/tmp/${REGION}-terrain.mbtiles"
+
+ARCHIVE_NAME="squiggly.v1.terrain.${REGION}"
+PMTILES_CONTAINER="/data/tiles/${ARCHIVE_NAME}.pmtiles"
+PMTILES_HOST="$PROJECT_DIR/tiles/${ARCHIVE_NAME}.pmtiles"
+
+# convert writes here first and the result is moved into tiles/ only once it is
+# complete, so the archive Martin is serving stays intact until then.
+STAGED_PMTILES_CONTAINER="/data/datasets/tmp/${ARCHIVE_NAME}.pmtiles"
+STAGED_PMTILES_HOST="$PROJECT_DIR/datasets/tmp/${ARCHIVE_NAME}.pmtiles"
+
+echo ""
+echo "####################################################################"
+echo "  Region: ${REGION} → tiles/${ARCHIVE_NAME}.pmtiles"
+echo "####################################################################"
+
+# ── Step 1: Merge into one GeoTIFF over the region's box ─────────────────
 
 echo ""
 echo "════════════════════════════════════════════════════════════════════"
-echo "  Step 1/4 — Prepare VRT (set nodata → 0)"
+echo "  Step 1/4 — Merge the region's DEM tiles over its box (nodata → 0)"
 echo "════════════════════════════════════════════════════════════════════"
 echo ""
 echo "  rio-rgbify doesn't respect GDAL nodata masks, so gaps in"
 echo "  the VRT produce garbage floats that crash the encoder."
-echo "  gdalwarp merges all tiles into a single compressed GeoTIFF"
-echo "  with gaps filled to 0 (sea level)."
+echo "  gdalwarp merges the region's tiles into a single compressed"
+echo "  GeoTIFF covering its outer box, with everything else (open"
+echo "  ocean, cells outside its rectangles) filled to 0 (sea level)."
+echo "  The box is snapped onto the DEM's pixel grid, so no pixel is"
+echo "  resampled."
+echo ""
+
+# The region's box on the DEM's grid: west south east north xres yres
+EXTENT="$(docker compose run --rm -T gdal gdalinfo -json "$VRT_CONTAINER" 2>/dev/null \
+    | node "$SCRIPT_DIR/terrain-extent.ts" --region "$REGION")" || exit 1
+read -r TE_WEST TE_SOUTH TE_EAST TE_NORTH TR_X TR_Y <<< "$EXTENT"
+echo "  Box: ${TE_WEST} ${TE_SOUTH} → ${TE_EAST} ${TE_NORTH}"
 echo ""
 
 rm -f "$CLEAN_TIF_HOST"
@@ -129,6 +156,8 @@ rm -f "$CLEAN_TIF_HOST"
 docker compose run --rm -T gdal \
     gdalwarp \
     -t_srs EPSG:4326 \
+    -te "$TE_WEST" "$TE_SOUTH" "$TE_EAST" "$TE_NORTH" \
+    -tr "$TR_X" "$TR_Y" \
     -dstnodata 0 \
     -wo "INIT_DEST=0" \
     -co BIGTIFF=YES \
@@ -244,27 +273,25 @@ echo "  Archive header and metadata — check bounds and attribution:"
 echo ""
 docker compose run --rm pmtiles show "$PMTILES_CONTAINER"
 
+done
+
 # ── Summary ───────────────────────────────────────────────────────────────
 
 echo ""
 echo "════════════════════════════════════════════════════════════════════"
-echo "  Done"
+echo "  Done: ${REGION_IDS[*]}"
 echo "════════════════════════════════════════════════════════════════════"
 echo ""
-echo "  Restart Martin to pick up the new tile source:"
+for region in "${REGION_IDS[@]}"; do
+    echo "  tiles/squiggly.v1.terrain.${region}.pmtiles"
+done
+echo ""
+echo "  Check each build before uploading it:"
+echo "    node scripts/check-terrain.ts --region <id>"
+echo ""
+echo "  Restart Martin to pick up the new tile sources:"
 echo "    docker compose restart martin"
 echo ""
-echo "  In MapLibre, add a raster-dem source:"
-echo "    map.addSource('terrain', {"
-echo "      type: 'raster-dem',"
-echo "      tiles: ['http://localhost:3000/squiggly.v1.terrain${SUFFIX}/{z}/{x}/{y}'],"
-echo "      encoding: 'terrarium',"
-echo "      tileSize: 512"
-echo "    });"
-echo ""
-echo "  Then use it for hillshade:"
-echo "    map.addLayer({ id: 'hillshade', type: 'hillshade', source: 'terrain' });"
-echo ""
-echo "  And/or 3D terrain:"
-echo "    map.setTerrain({ source: 'terrain', exaggeration: 1.5 });"
+echo "  Each is a MapLibre raster-dem source (terrarium, 512 px), e.g."
+echo "    http://localhost:3000/squiggly.v1.terrain.${REGION_IDS[0]}/{z}/{x}/{y}"
 echo ""

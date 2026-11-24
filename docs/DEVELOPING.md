@@ -84,13 +84,20 @@ start with `docker compose up`.
 
 ## 1 · Test mode
 
-Every generation script takes `--test`, which swaps the whole of Australia for a
-single 1°×1° DEM tile around Bright, Victoria (`S37/E146`): alpine terrain, good
-paragliding, plenty of relief to judge contours and hillshade against. It's
-configured in `scripts/test-config.sh`.
+Every generation script takes `--test`, which builds the two
+[[REGIONS#The test regions|test regions]] from `regions.yaml` instead of the
+production ones: `test-bright`, 2×1 tiles around Bright, Mt Buffalo and Mt
+Buller, and `test-kosciuszko`, one tile at Kosciuszko. That's alpine terrain,
+good paragliding and plenty of relief to judge contours and hillshade against,
+plus a seam between DEM tiles and two separate holes in the mask.
 
-The DEM pipelines need only the test tile, not the full 27 GB download. On a new
-machine, fetch just that tile; it builds the test VRTs too:
+> [!warning] Moving over
+> The DEM download, VRTs and terrain build already use the test regions.
+> Contours and the base map still build the single Bright tile from
+> `scripts/test-config.sh`, until `regional-terrain` moves them over.
+
+The DEM pipelines need only the test regions' three tiles, not the full 27 GB
+download. On a new machine, fetch just those; it builds the test VRTs too:
 
 ```bash
 ./scripts/download-copernicus-dem.sh --test # the test regions' tiles, then build-vrts.sh --test
@@ -98,16 +105,18 @@ machine, fetch just that tile; it builds the test VRTs too:
 
 ```bash
 ./scripts/build-vrts.sh --test              # the test regions' VRTs (seconds)
-./scripts/generate-terrain-tiles.sh --test  # under a minute
+./scripts/generate-terrain-tiles.sh --test  # both test regions, about a minute
 ./scripts/generate-contours.sh --test       # minutes
 ./scripts/generate-osm-tiles.sh --test      # minutes — still reads the full .pbf, clips with --bounds
 docker compose restart martin               # pick up the new archives
 ```
 
-Outputs are suffixed `-test` — `tiles/squiggly.v1.{base,contours,terrain}-test.pmtiles`,
-intermediates in `datasets/tmp/*-test*`. They sit alongside the full archives
-and appear as separate options in the preview, so they never overwrite real
-output. `upload-tiles.sh` skips them.
+Test terrain is named after its regions, like any region's:
+`tiles/squiggly.v1.terrain.test-bright.pmtiles` and `…test-kosciuszko.pmtiles`,
+intermediates `datasets/tmp/test-bright-*`. Contours and the base map are still
+suffixed `-test` (`tiles/squiggly.v1.{base,contours}-test.pmtiles`). Test outputs
+sit alongside the full archives and appear as separate options in the preview,
+so they never overwrite real output.
 
 The worker's test suite reads these same `-test` archives (see
 [[#4 · Worker]]), so regenerate them when a pipeline's output format changes.
@@ -135,11 +144,26 @@ The worker's test suite reads these same `-test` archives (see
 >   ETags; production archives are multipart. See [[CACHING#Assumptions]].
 > - **The edge cache across PoPs** and the production hostname.
 
-There's no scripted middle rung yet: a few-dozen-tile regional build that would
-catch seams in tens of minutes instead of hours. The March benchmark did this by
-temporarily narrowing `TERRAIN_*` in `build-vrts.sh` (146–154°E, 27–37°S, 69 DEM
-tiles, about 22 minutes for terrain). Adding a `--region` flag is the obvious
-next step if this rung gets used often.
+A middle rung, a few-dozen-tile build that catches seams in tens of minutes
+instead of hours, is a scratch region. Put it in a scratch config and point
+`REGIONS_FILE` at it, so `regions.yaml` stays as it is:
+
+```bash
+cat > /tmp/scratch-regions.yaml <<'YAML'
+regions:
+  - { id: scratch, name: Scratch, test: true, rectangles: [[146, -37, 154, -27]] }
+YAML
+export REGIONS_FILE=/tmp/scratch-regions.yaml
+./scripts/build-vrts.sh --region scratch
+./scripts/generate-terrain-tiles.sh --region scratch
+node scripts/check-terrain.ts --region scratch --at -36.4559,148.2633
+```
+
+Flag it `test` so no production upload would ever pick it up, and delete its
+outputs afterwards (`tiles/squiggly.v1.terrain.scratch.pmtiles`,
+`datasets/tmp/scratch-*`, `datasets/sources/scratch-terrain.vrt`). The March
+benchmark built the same 146–154°E, 27–37°S box, 69 DEM tiles, in about 22
+minutes for terrain.
 
 ---
 
@@ -148,14 +172,14 @@ next step if this rung gets used often.
 ### Archive header and metadata
 
 ```bash
-docker compose run --rm pmtiles show /data/tiles/squiggly.v1.terrain-test.pmtiles
+docker compose run --rm pmtiles show /data/tiles/squiggly.v1.terrain.test-bright.pmtiles
 ```
 
 `generate-terrain-tiles.sh` prints this at the end. What to look for:
 
 | Archive | Tile type | Zoom | Bounds | Attribution |
 |---|---|---|---|---|
-| `terrain` | png | 0–12 | ≈ 146,-37 → 147,-36 for `-test`; ≈ 112,-44 → 154,-10 for full | `© Copernicus DEM` |
+| `terrain.<region>` | png | 0–12 | the region's box, half a pixel west and north: ≈ 146,-38 → 147,-36 for `test-bright`, 148,-37 → 149,-36 for `test-kosciuszko`, 112,-44 → 154,-10 for `australia` | `© Copernicus DEM` |
 | `contours` | mvt | 8–14 | DEM extent | `© Copernicus DEM` |
 | `base` | mvt | 0–14 | the OSM extract (or the test bounds) | OpenMapTiles / OSM |
 
@@ -165,21 +189,24 @@ attribution. The script now sets both (see [[GENERATION#Pipeline 3 — Terrain]]
 ### Terrain: decode it and look for corruption
 
 ```bash
-python3 scripts/check-terrain.py datasets/tmp/australia-terrain-test.mbtiles
-python3 scripts/check-terrain.py datasets/tmp/australia-terrain.mbtiles --sample 40
+node scripts/check-terrain.ts --region test-bright          # datasets/tmp/test-bright-terrain.mbtiles
+node scripts/check-terrain.ts --region australia --sample 40
+node scripts/check-terrain.ts --region test-kosciuszko --at -36.45,148.26   # plus a point of your own
 ```
 
-This reads the intermediate MBTiles, so run it after encoding and before
-conversion or upload. It uses only the standard library: no GDAL, Pillow or
-numpy. It reports:
+This reads the region's intermediate MBTiles, read-only, so run it after
+encoding and before conversion or upload. It needs only node: no GDAL, image
+libraries or Docker. It reports:
 
 - **Metadata:** name, attribution and bounds present.
 - **Coverage:** tile count and lon/lat extent per zoom. The full build should
   span about 112–154°E and 10–44°S at z12. If it covers only 146–154°E,
   you're looking at the old Eastern Seaboard build.
-- **Spot heights:** the highest decoded point within 1.5 km of known summits
-  (Kosciuszko 2228 m, Hotham 1861 m, The Horn 1723 m, Ossa, Bartle Frere, Zeil,
-  Bluff Knoll, Uluru), plus a Tasman Sea point that must decode to 0. Readings
+- **Spot heights:** the highest decoded point within 1.5 km of each summit the
+  region lists in `regions.yaml`, plus its sea points, which must decode to 0.
+  `australia` lists Kosciuszko 2228 m, Hotham 1861 m, The Horn 1723 m, Ossa,
+  Bartle Frere, Zeil, Bluff Knoll and Uluru, and a Tasman Sea point;
+  `test-bright` The Horn and Mt Buller; `test-kosciuszko` Kosciuszko. Readings
   within a few tens of metres are normal: Copernicus is a surface model.
 - **Spike scan:** the largest jump between neighbouring pixels in a sample of
   z12 tiles, ignoring the 0 fill. Normal terrain stays in the tens of metres.
@@ -189,7 +216,7 @@ numpy. It reports:
 It exits non-zero and lists the problems if anything fails.
 
 Reference results:
-- **Test tile:** The Horn reads 1703 m.
+- **Test regions:** The Horn reads 1703 m, Mt Buller 1798 m, Kosciuszko 2226 m.
 - **Full Australia, October 2026:** Kosciuszko 2226 m, Hotham 1860 m, Ossa
   1609 m, Zeil 1518 m, Uluru 856 m, Bluff Knoll 1061 m, Bartle Frere 1538 m.
   That's 73 m low but inside tolerance. The Tasman Sea reads 0 m, and the
@@ -337,13 +364,14 @@ Layout, config and deploy targets are in [[worker/README]].
   `squiggly.v1.*.pmtiles` there.
   ```bash
   mkdir -p datasets/tmp/previous
-  cp tiles/squiggly.v1.terrain.pmtiles datasets/tmp/previous/
+  cp tiles/squiggly.v1.terrain.australia.pmtiles datasets/tmp/previous/
   ```
-  The terrain script only replaces `tiles/squiggly.v1.terrain.pmtiles` once the
-  new one is fully written, so the old archive keeps serving locally until then.
+  The terrain script only replaces `tiles/squiggly.v1.terrain.australia.pmtiles`
+  once the new one is fully written, so the old archive keeps serving locally
+  until then.
 
 ```bash
-caffeinate -is ./scripts/generate-terrain-tiles.sh
+caffeinate -is ./scripts/generate-terrain-tiles.sh --region australia
 ```
 
 ## 6 · Check the full output
@@ -351,8 +379,8 @@ caffeinate -is ./scripts/generate-terrain-tiles.sh
 Run the same checks as step 2 at full scale:
 
 ```bash
-python3 scripts/check-terrain.py datasets/tmp/australia-terrain.mbtiles --sample 40
-docker compose run --rm pmtiles show /data/tiles/squiggly.v1.terrain.pmtiles
+node scripts/check-terrain.ts --region australia --sample 40
+docker compose run --rm pmtiles show /data/tiles/squiggly.v1.terrain.australia.pmtiles
 docker compose restart martin && ./scripts/preview.sh
 ```
 

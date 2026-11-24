@@ -69,8 +69,8 @@ node scripts/regions.ts check
 npm --prefix scripts test
 node scripts/generate-styles.ts test     # styles + coverage + sprite → build/test/
 
-# Check a terrain build before converting/uploading (stdlib Python)
-python3 scripts/check-terrain.py datasets/tmp/australia-terrain-test.mbtiles
+# Check a region's terrain build before converting/uploading (node only)
+node scripts/check-terrain.ts --region test-bright
 ```
 
 The full test-and-verify workflow is in `docs/DEVELOPING.md`.
@@ -135,16 +135,15 @@ Martin auto-serves any `.pmtiles` or `.mbtiles` file in `tiles/`. The filename (
 **Tile sources:**
 - `squiggly.v1.base` — OSM base map vector tiles (OpenMapTiles schema)
 - `squiggly.v1.contours` — vector contour lines (20m interval, `elevation` attribute)
-- `squiggly.v1.terrain` — RGB-encoded DEM (terrarium encoding, for hillshade + 3D)
+- `squiggly.v1.terrain.<region>` — RGB-encoded DEM per region (terrarium encoding, for hillshade), e.g. `squiggly.v1.terrain.test-bright`. `squiggly.v1.terrain` is the single pre-regions archive, still served while clients move off it
 
 **VRT files (built by `build-vrts.sh`):**
-- `australia-terrain.vrt` — all of Australia (868 tiles), read by terrain generation
 - one `<region>-terrain.vrt` per region in `regions.yaml`, over the DEM tiles inside its rectangles (`test-bright-terrain.vrt`, `test-kosciuszko-terrain.vrt`). Contour generation reads the GeoTIFFs in `datasets/sources/copernicus-dem/` directly
 
 **Processing pipelines (all Dockerised):**
 - OSM: `Geofabrik .osm.pbf → Planetiler → .pmtiles`
 - Contours: `Copernicus DEM .tif → gdalwarp (smooth) → gdal_contour (parallel) → GeoJSON → tippecanoe → .mbtiles → pmtiles → .pmtiles`
-- Terrain: `Copernicus DEM .tif → australia-terrain.vrt → gdalwarp (merge) → rio-rgbify (terrarium) → .mbtiles → pmtiles → .pmtiles`
+- Terrain, per region: `Copernicus DEM .tif → <region>-terrain.vrt → gdalwarp (merge over the region's box, on the DEM's pixel grid) → rio-rgbify (terrarium) → .mbtiles → pmtiles → squiggly.v1.terrain.<region>.pmtiles`
 
 **Production serving (`worker/`):** a Cloudflare Worker reads the PMTiles archives out of R2 and serves `/{archive}.json` (TileJSON) and `/{archive}/{version}/{z}/{x}/{y}.{ext}` (one response per tile). Do **not** point clients at the raw `.pmtiles` objects over `pmtiles://` — the archives are 1.3 GB to ~50 GB (full-Australia terrain), far over Cloudflare's 512 MB cacheable-object limit, so every Range request misses to R2 and an oversized-object miss can be filled by fetching the whole file.
 

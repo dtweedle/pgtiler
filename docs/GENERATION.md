@@ -46,12 +46,13 @@ Three independent pipelines producing three archives. Two of them share a source
 flowchart TD
     G["Geofabrik<br/>australia.osm.pbf"] --> P["Planetiler"] --> B[("squiggly.v1.base")]
     C["Copernicus GLO-30<br/>868 GeoTIFFs"] --> W1["gdalwarp smooth<br/>one tile at a time"] --> GC["gdal_contour"] --> T["tippecanoe"] --> CO[("squiggly.v1.contours")]
-    C --> V["australia-terrain.vrt"] --> W2["gdalwarp merge + nodata"] --> RG["rio-rgbify"] --> TE[("squiggly.v1.terrain")]
+    C --> V["a VRT per region"] --> W2["gdalwarp merge over the region's box"] --> RG["rio-rgbify"] --> TE[("squiggly.v1.terrain.REGION")]
 ```
 
-The OSM pipeline is one tool and one step. Both DEM pipelines read the same 868
-tiles and differ only in what they pull out: separate labelled lines for
-contours, a continuous height surface for terrain.
+The OSM pipeline is one tool and one step. Both DEM pipelines read the same
+1° tiles and differ only in what they pull out: separate labelled lines for
+contours, a continuous height surface for terrain. Terrain is built once per
+[[REGIONS|region]], from the tiles inside its rectangles: 868 for `australia`.
 
 Nothing is incremental. Each pipeline rebuilds its archive from scratch, so the
 practical unit of work is "regenerate a whole layer".
@@ -338,17 +339,46 @@ flowchart TD
     B -->|"Step 2 · rio-rgbify<br/>5 h 20 min, 8 workers"| C["australia-terrain.mbtiles<br/>284,864 PNG tiles · 49 GB"]
     C -->|"Step 3 · metadata<br/>seconds"| C2["same file, plus name,<br/>attribution and bounds"]
     C2 -->|"Step 4 · pmtiles convert<br/>hours: see below"| D["squiggly.v1.terrain.pmtiles<br/>tiles/ · 52 GB"]
-    C2 -.->|"check-terrain.py"| K{"heights, coverage<br/>and spikes OK?"}
+    C2 -.->|"check-terrain.ts"| K{"heights, coverage<br/>and spikes OK?"}
 ```
 
 Times and sizes are from the first full-Australia build, 2026-10-22–23, with
-Docker given 8 CPUs and 8 GB of memory.
+Docker given 8 CPUs and 8 GB of memory, when the archive was a single
+`squiggly.v1.terrain`.
+
+The script builds each selected region in turn (`--region <id>`, `--test`, or
+every production region), with everything named after the region:
+
+| | `australia` | a test region |
+|---|---|---|
+| VRT | `datasets/sources/australia-terrain.vrt` | `test-bright-terrain.vrt` |
+| Merged GeoTIFF | `datasets/tmp/australia-dem-clean.tif` | `test-bright-dem-clean.tif` |
+| MBTiles | `datasets/tmp/australia-terrain.mbtiles` | `test-bright-terrain.mbtiles` |
+| Archive | `tiles/squiggly.v1.terrain.australia.pmtiles` | `squiggly.v1.terrain.test-bright.pmtiles` |
+
+Both test regions build in about 70 s together.
 
 ### Step 1 — Merge into one height map
 
-`gdalwarp` reads the 868 tiles through the VRT and writes a single GeoTIFF of all
-of Australia: 151,200 × 122,400 pixels, DEFLATE-compressed, 24 GB. Wherever no
-DEM tile exists (open ocean), it writes 0, meaning sea level.
+`gdalwarp` reads the region's tiles through its VRT and writes a single GeoTIFF
+covering the region's outer box: for all of Australia, 151,200 × 122,400 pixels,
+DEFLATE-compressed, 24 GB. Wherever no DEM tile exists (open ocean, or a cell in
+the box outside the region's rectangles), it writes 0, meaning sea level.
+
+#### The extent is the region's box, on the DEM's pixel grid
+
+The merge is given the region's outer box as its extent (`-te`), not left to the
+VRT, whose extent is only the tiles present. So a region's archive always covers
+its whole box, whatever's ocean, and its bounds are the box.
+
+The box is snapped onto the DEM's pixel grid first. Copernicus tiles are offset
+half a pixel: the tile for 146–147°E, 37–36°S spans 145.999861–146.999861°E and
+36.999861–35.999861°S. An extent on whole degrees would shift every pixel by half
+and resample the lot. `scripts/terrain-extent.ts` reads the VRT's geotransform
+(`gdalinfo -json`) and moves each edge to the grid line a tile's own edge sits
+on, and `-tr` keeps the DEM's pixel size. So the merge copies pixels: tiles
+inside S37/E146 came out byte-identical to the earlier single-tile test build,
+which had no `-te`. Archive bounds therefore read like 145.999861, not 146.
 
 #### Why a merged GeoTIFF first
 
@@ -594,10 +624,13 @@ byte-identical and the temp file is removed afterwards.
 
 ### Checking the result
 
-`scripts/check-terrain.py` reads the MBTiles after step 3 and decodes real
-heights from it: metadata present, coverage per zoom, known summits within
-100 m, a sea point at 0 m, and no 150 m+ jumps between neighbouring pixels.
-How to run it is in [[DEVELOPING#2 · Check the output]].
+`scripts/check-terrain.ts` reads a region's MBTiles after step 3, read-only, and
+decodes real heights from it: metadata present, coverage per zoom, the summits
+the region lists in `regions.yaml` within 100 m, its sea points at 0 m, and no
+150 m+ jumps between neighbouring pixels. It needs only node: `node:sqlite` and
+`node:zlib`, no GDAL or Docker. It replaced `check-terrain.py` on 2026-11-25,
+reporting the same heights on the same points. How to run it is in
+[[DEVELOPING#2 · Check the output]].
 
 ### The first full-Australia build
 
