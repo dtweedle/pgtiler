@@ -42,11 +42,13 @@ workers_dev = false
 pattern = "dev.tweed.nz"
 custom_domain = true
 
-# Dev's own bucket, holding only the test data (upload-tiles.sh dev). Never
-# point this at the production bucket.
+# TEMPORARY, 2026-11-24: dev.tweed.nz is what users' maps load today, so it
+# must keep serving the real archives from squiggly-maps-v1. Binding it to the
+# test-only squiggly-maps-dev bucket took users' tiles away (02:47–04:36 UTC)
+# and was rolled back. Don't change this until users have moved to another host.
 [[env.dev.r2_buckets]]
 binding = "BUCKET"
-bucket_name = "squiggly-maps-dev"
+bucket_name = "squiggly-maps-v1"
 
 [env.dev.vars]
 ALLOWED_ARCHIVES = "squiggly.v1.base,squiggly.v1.contours,squiggly.v1.terrain,squiggly.v1.base-test,squiggly.v1.contours-test,squiggly.v1.terrain-test"
