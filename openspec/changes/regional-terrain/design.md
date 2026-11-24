@@ -101,6 +101,7 @@ Where a rectangle edge crosses high ground, the drop to 0 draws a line in the hi
   - **`test-bright`, 2×1 tiles: 146–147°E, 38–36°S** (S37/E146 and S38/E146). It includes Bright and Mt Buffalo, today's test tile, plus Mt Buller to the south. The two tiles share an edge along 37°S, so a seam between DEM tiles shows up. It is written as two overlapping rectangles, the whole 2×1 plus its northern cell again, so the coverage file's merge step is exercised. If the merge fails, that cell renders masked.
   - **`test-kosciuszko`, 1×1 tile: 148–149°E, 37–36°S** (S37/E148). It includes Mt Kosciuszko, a `check-terrain` summit. It sits one tile column east of `test-bright`, so the mask has two separate holes with a strip of mask between them.
 - `ALLOWED_ARCHIVES` is generated from the regions config at deploy time rather than edited by hand: the base archive, the test base archive, and every region's terrain and contour archives, test regions included (they're harmless in production, where they're never uploaded).
+- `regions.yaml` also has a `still_served` list of archive names the worker keeps allowing while clients move off them: `squiggly.v1.terrain` and `squiggly.v1.contours`, until migration step 4. Users' maps request those names today, on both hosts, so an allowlist without them would take their hillshade and contours away on the first deploy.
 - Test-region archive names don't end in `-test`, so the upload stops matching names: a production upload skips archives of regions flagged `test` plus `squiggly.v1.base-test`, and a dev upload sends exactly those.
 
 ### 8. Config format and scripting language
@@ -149,7 +150,12 @@ Generated files (styles, coverage, sprite) are written to `build/<set>/`, mirror
 
 The sandbox regenerates `build/test/` on every start and loads it into the local bucket. The preview's Stylesheets options then read the generated styles from the worker rather than the templates in `styles/`, which are no longer loadable as they stand.
 
-The style templates are `styles/squiggly-outdoor.json` and `styles/hams-outdoor.json`. A template names its base, terrain and contour sources as today. The generator repeats every layer that reads the terrain or contour source once per region, against that region's archive, and inserts the mask layers below the first label layer. Only `squiggly-outdoor` is published, as now.
+The style templates are `styles/squiggly-outdoor.json` and `styles/hams-outdoor.json`. A template names its base, terrain and contour sources as today. The generator:
+- repeats every layer that reads the terrain or contour source once per region, against that region's archive;
+- inserts the mask layers below the first label layer;
+- drops the template's 3D `terrain` block and its source, since 3D waits for global coverage (see Non-Goals).
+
+Only `squiggly-outdoor` is published, as now.
 
 ## Risks / Trade-offs
 
@@ -165,7 +171,7 @@ The style templates are `styles/squiggly-outdoor.json` and `styles/hams-outdoor.
 
 1. Build or rename the Australia archives as `squiggly.v1.terrain.australia` and `squiggly.v1.contours.australia` and upload them next to the existing `squiggly.v1.terrain` and `squiggly.v1.contours`.
 2. Deploy the worker with an allowlist that contains both sets of names.
-3. Publish the generated style and `coverage.geojson`. Clients pick up the new style on their next load.
+3. Publish the generated style and `coverage.geojson`. `upload-style.sh` refuses unless the environment's worker already serves every archive the style references. Clients pick up the new style on their next load.
 4. Once nothing requests the old archives, remove `squiggly.v1.terrain` and `squiggly.v1.contours` from the allowlist and the bucket.
 
 Rollback: republish the previous style; the old archives stay served until step 4.

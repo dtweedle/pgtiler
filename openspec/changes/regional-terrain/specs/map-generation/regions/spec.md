@@ -61,6 +61,10 @@ The system SHALL generate a GeoJSON coverage file holding a mask polygon and one
 - **WHEN** the test coverage file is generated
 - **THEN** the mask has two holes, one per test region, with mask between them along 147–148°E
 
+#### Scenario: Ring direction
+- **WHEN** any coverage file is generated
+- **THEN** the mask's outer ring is counter-clockwise and every hole clockwise, checked by the generator's tests, since MapLibre renders a wrongly wound hole the same as a correct one
+
 #### Scenario: Point in a region
 - **WHEN** an app tests the point 146.96°E, 36.73°S against the test coverage file's outlines
 - **THEN** it is inside `test-bright`
@@ -73,9 +77,17 @@ The production coverage file SHALL be generated from the non-test regions only, 
 - **THEN** it has a hole for `australia` and none for `test-bright` or `test-kosciuszko`
 
 ### Requirement: The worker allowlist comes from the config
-The `ALLOWED_ARCHIVES` the worker is deployed with SHALL be generated from the config: `squiggly.v1.base`, `squiggly.v1.base-test`, and the terrain and contour archives of every region, test regions included.
+The `ALLOWED_ARCHIVES` the worker is deployed with SHALL be generated from the config:
+- `squiggly.v1.base` and `squiggly.v1.base-test`;
+- the terrain and contour archives of every region, test regions included;
+- any archive the config lists as still served while clients move off it.
 
 #### Scenario: Deploying after adding a region
 - **GIVEN** a region `example` has been added to `regions.yaml`
 - **WHEN** the worker is deployed
 - **THEN** it allows `squiggly.v1.terrain.example` and `squiggly.v1.contours.example` without any manual edit to `wrangler.toml`
+
+#### Scenario: Old archive names during the migration
+- **GIVEN** `regions.yaml` lists `squiggly.v1.terrain` and `squiggly.v1.contours` as still served
+- **WHEN** the worker is deployed
+- **THEN** it allows them alongside `squiggly.v1.terrain.australia` and `squiggly.v1.contours.australia`, so clients still requesting the old names keep their tiles

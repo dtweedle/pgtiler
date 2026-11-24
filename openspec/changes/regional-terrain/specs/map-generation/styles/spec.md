@@ -29,6 +29,14 @@ For each region in the set, a generated style SHALL have a `raster-dem` source f
 - **WHEN** the test style is generated
 - **THEN** it has a hillshade layer reading `squiggly.v1.terrain.test-bright` and another reading `squiggly.v1.terrain.test-kosciuszko`, and the same for each contour layer
 
+### Requirement: Generated styles have no 3D terrain
+Generated styles SHALL NOT set the map's `terrain` or carry a source for it. 3D terrain needs one terrain source covering every region, so it waits until coverage is global. Until then, terrain archives feed only hillshade.
+
+#### Scenario: Template with 3D terrain
+- **GIVEN** `styles/squiggly-outdoor.json` sets `terrain` on its `terrain` source
+- **WHEN** the production style is generated
+- **THEN** it has no `terrain` property and no `terrain` source, and still has a hillshade layer per region
+
 ### Requirement: The mask covers everything outside the regions
 Every generated style SHALL draw the coverage file's mask polygon as a `fill-pattern` layer using the `no-coverage` image, translucent so the map beneath stays readable, inserted directly below the first symbol (label) layer, and fading in between z4 and z5. It SHALL draw the region outlines, not the mask polygon, as an edge line.
 
@@ -50,6 +58,14 @@ Every generated style SHALL declare the sprite `{host}/sprites/squiggly`, whose 
 #### Scenario: Sprite resolves
 - **WHEN** MapLibre loads a generated style
 - **THEN** it fetches `/sprites/squiggly.json` and `/sprites/squiggly.png` (or the `@2x` pair) and finds `no-coverage`
+
+### Requirement: A style is published only when its archives are served
+Before uploading anything, `./scripts/upload-style.sh <environment>` SHALL fetch the TileJSON of every archive the generated style references from that environment's URL, and SHALL stop without uploading if any of them fails, naming the archive.
+
+#### Scenario: Archive not uploaded yet
+- **GIVEN** the production worker doesn't serve `squiggly.v1.terrain.australia`
+- **WHEN** the operator runs `./scripts/upload-style.sh production`
+- **THEN** it exits non-zero naming `squiggly.v1.terrain.australia`, and the production style, coverage file and sprite are unchanged
 
 ## MODIFIED Requirements
 
