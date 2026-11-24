@@ -17,7 +17,7 @@ related:
   - "[[GLOSSARY]]"
   - "[[scripts/SCRIPTS]]"
   - "[[TODO]]"
-updated: 2026-10-23
+updated: 2026-11-25
 ---
 
 # Generation
@@ -361,6 +361,32 @@ The log fills with `Value 0 in the source dataset has been changed to
 negligible amount so they aren't mistaken for gaps, and they still decode to
 0 m.
 
+#### What the 0 m fill looks like, and what it costs
+
+Every 1° cell in the bounding box without a DEM tile becomes 0 m: open ocean
+today, and with regions also any cell in a region's box that lies outside its
+rectangles. `spike-region-assumptions` measured both sides of that on
+2026-11-25.
+
+- **It draws nothing.** A flat area has no slope, so MapLibre's hillshade is
+  fully transparent there. Screenshots of an empty cell with the hillshade layer
+  on and off were pixel-identical at z8, z10 and z12.
+- **Where land meets the fill, there's a line.** The drop from real height to
+  0 m shades like a cliff: a straight line 1–2 px wide at every zoom, darker on
+  east- and south-facing edges, which face away from the light. At a coast it's
+  invisible, since the land there is near 0 m anyway. Inland, it marks exactly
+  where the data stops.
+- **It isn't free to encode.** rio-rgbify encodes every tile in the box whatever
+  it holds. A 0 m cell cost about **0.68** of a data cell's encoding time, and a
+  data cell took about 19 s at z0–12. That's from a 2×2-cell box built twice,
+  once with all four cells and once with one left at 0, each timed once.
+- **It's nearly free to store,** at about 15% of a data cell. PMTiles stores the
+  identical all-zero tiles once. What remains is mostly the tiles that mix data
+  and 0 along the cell's edges.
+
+The [[openspec/changes/archive/2026-11-25-spike-region-assumptions/inspection/index|spike's inspection report]]
+has screenshots of the empty cell and the edge, at z7 to z12.
+
 ### Step 2 — Encode heights as colours (rio-rgbify)
 
 This is the slow step. For every tile in the pyramid, z0 to z12, rio-rgbify:
@@ -647,6 +673,16 @@ Collected from the walkthrough above, in rough order of how much they matter:
 5. **The contour "3× upsample" is really a same-resolution smoothing pass** — see
    [[#Why upsample before tracing]]. Fine as a smoother; the docs and the unused
    `SMOOTH_FACTOR` overstate it.
+6. **The terrain encoder spends time on 0 m cells.** Each costs about 0.68 of a
+   data cell, as described in [[#What the 0 m fill looks like, and what it costs]].
+   - Australia's box has 1,428 cells, of which 868 have data. By that ratio,
+     about 30% of the 5-hour encode goes on ocean. That's an estimate, not a
+     measurement.
+   - The Himalaya draft's box would cost 2.2× its rectangles.
+
+   The fix is to encode only tiles that touch a DEM cell. Each such tile must
+   still be read from the whole merged raster, or tiles on a cell's edge come
+   out half empty.
 
 Fixed along the way:
 - The contour script advertised an `is_major` attribute it never generated.

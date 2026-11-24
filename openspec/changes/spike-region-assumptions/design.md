@@ -56,6 +56,8 @@ Pixel comparisons compare screenshot bytes of the same clip with a layer on and 
 
 Each answer is recorded in `regional-terrain/design.md`: the "assumed, not verified" line in its Context, and decisions 3, 4 and 6. Where an answer changes the design, the decision changes in the same edit. Anything a future reader needs to understand the system goes into `docs/` as well: the encoding cost in `docs/GENERATION.md`, the bounds behaviour in `docs/SERVING.md`.
 
+The screenshots are kept as a visual inspection report in `inspection/`, inside this change, so they're archived with it. Each view records its centre, its zoom, and what a correct render looks like, so `regional-terrain`'s real output can be compared against it view by view. The images are saved as JPEG to keep the repo light. The byte-for-byte comparisons in questions 1 and 4 use separate PNG captures, which are thrown away with the rest of the scratch files.
+
 ## Risks / Trade-offs
 
 - [Headless Chrome renders WebGL with SwiftShader, not a GPU] → Fine for "is anything drawn here" and for request logs. Subtle colour differences may differ from a real GPU, so question 4's darkening check also gets a look in a normal browser.

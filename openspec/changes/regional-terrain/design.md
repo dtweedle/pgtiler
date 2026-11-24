@@ -6,9 +6,11 @@ Today every generation script hard-codes Australia: the DEM bounding box appears
 
 Facts about MapLibre the design relies on:
 - A style layer reads exactly one source, and 3D terrain (`setTerrain`) takes exactly one `raster-dem` source.
-- MapLibre does not request tiles outside a source's TileJSON `bounds`.
+- MapLibre does not request tiles outside a source's TileJSON `bounds`. **Verified:** no tile outside a 1×1° source's bounds was requested at z1–12, including in a world copy 360° away.
 - MapLibre cannot use one layer to erase another, so a mask has to be a polygon with holes.
-- Assumed, not yet verified: a flat (0 m) terrain tile produces no visible hillshade. `spike-region-assumptions` checks this and the other assumptions below before implementation starts.
+- A flat (0 m) terrain tile draws no hillshade. **Verified:** over an empty cell, the hillshade layer on and off give pixel-identical screenshots at z8, z10 and z12. Over a data cell, 64–77% of the same clip's pixels change.
+
+`spike-region-assumptions` checked these on 2026-11-25, along with the mask (decisions 4 and 5), neighbouring regions (decision 3) and the cost of encoding zeros (decision 6). It used MapLibre 4.7.1 and small archives built by the real pipeline. Its visual inspection report, `openspec/changes/archive/2026-11-25-spike-region-assumptions/inspection/index.md`, is the reference this change's output is checked against: one screenshot per view, each with its centre, zoom and what a correct render looks like.
 
 ## Goals / Non-Goals
 
@@ -43,7 +45,7 @@ Rectangles within a region may overlap. Two regions may sit close together or ev
 
 ### 3. One hillshade source and one contour source per region in the generated style
 
-Each region's terrain archive is its own `raster-dem` source with its own hillshade layer. Its contour archive is its own vector source with the contour layers: lines, index lines, labels. A region costs two sources and a handful of layers, not a copy of the style. MapLibre only requests tiles inside each source's bounds, so areas outside every region generate no terrain or contour requests. Where two regions' archives overlap at low zoom, each one's empty part is flat and should shade nothing (assumption above).
+Each region's terrain archive is its own `raster-dem` source with its own hillshade layer. Its contour archive is its own vector source with the contour layers: lines, index lines, labels. A region costs two sources and a handful of layers, not a copy of the style. MapLibre only requests tiles inside each source's bounds, so areas outside every region generate no terrain or contour requests. Where two regions' archives overlap at low zoom, each one's empty part is flat and shades nothing. **Verified** with two archives one tile column apart, at z4–7 where they share tiles. Drawing both changes pixels by at most 1 of 255 compared with either alone. That's rounding, invisible, and the same in software and GPU rendering.
 
 Cost: each region adds two TileJSON fetches when the map loads. That is fine for tens of regions. Past that, move to worker composition (decision 1, third alternative) without changing tile formats.
 
@@ -55,14 +57,20 @@ Cost: each region adds two TileJSON fetches when the map loads. That is fine for
 - with an edge line along each region boundary, because a translucent fill alone makes the edge soft;
 - fading in from about z4 to z5, so the global view stays clean. The exact zoom and opacity are style values, tunable without a rebuild.
 
+Everything except the labels is under the mask, including roads, rivers, land cover and hillshade. **Verified** in the spike (inspection views 3.1–3.8):
+- place names stay sharp above the mask;
+- the edge line appears on region boundaries only;
+- nothing shows at z3, and the mask reaches full strength by z5;
+- there's no seam at ±180° or between world copies, even with the mask forced on at z1–2.
+
 Alternative considered: **a "missing" tile served by the worker on a lookup miss.** Rejected. A tile has to match its source's format: a vector tile for the base map (so the drawing is shapes and labels plus extra style layers), and encoded heights for terrain (so a picture becomes bumps). A mask is one picture over every layer, has exact edges, can change without touching tiles, and the app can reuse `coverage.geojson` for "is this flight in a supported region?".
 
 ### 5. Coverage file geometry
 
 The file holds two kinds of feature: the mask polygon, and one outline feature per region carrying its id.
 
-- The holes are the union of all regions' rectangles, merged before they are cut. Overlapping holes would render as filled again. The Himalaya draft overlaps itself twice, and two regions could overlap too.
-- Rings follow RFC 7946: outer ring counter-clockwise, holes clockwise.
+- The holes are the union of all regions' rectangles, merged before they are cut. The Himalaya draft overlaps itself twice, and two regions could overlap too. **Verified as mandatory:** in the spike, two overlapping holes broke the fill's triangulation. Areas far outside any region were cleared, and parts of the regions were masked (inspection view 3.9).
+- Rings follow RFC 7946: outer ring counter-clockwise, holes clockwise. MapLibre itself doesn't care: a hole wound the wrong way rendered byte-identical to a correct one. The winding is for other consumers of the file. Because a winding bug never shows on the map, the generator's tests check it.
 - The outer ring spans -180..180 and -85.0511..85.0511, the Web Mercator limit.
 - The edge line is drawn from the region outlines, not from the mask polygon. The mask's outer ring would otherwise draw a line down the antimeridian. The outlines are also what the app tests points against.
 - A region crossing the antimeridian is split into two holes. None is planned; mainland NZ is 166–179°E. Rectangles themselves must have west < east, so a crossing region is written as two rectangles.
@@ -70,13 +78,21 @@ The file holds two kinds of feature: the mask polygon, and one outline feature p
 
 ### 6. Terrain build per region: encode the outer box, zero outside the rectangles
 
-The region's DEM tiles (those inside its rectangles) form its VRT. The merge step fills everything else in the region's outer box with 0, as it already does for ocean, and the encoder covers the outer box. Tiles outside the rectangles are flat, should shade nothing, and deduplicate to almost nothing in PMTiles.
+The region's DEM tiles (those inside its rectangles) form its VRT. The merge step fills everything else in the region's outer box with 0, as it already does for ocean, and the encoder covers the outer box. Tiles outside the rectangles are flat and shade nothing (verified, see Context).
+
+They aren't free, though. The spike built a 2×2-cell box twice: with all four cells, and with one cell left at 0. The 0-filled cell cost, measured once each:
+- **Encode time:** about 0.68 of a data cell. rio-rgbify still reads and encodes every tile; a data cell took about 19 s at z0–12 on the Mac.
+- **Storage:** about 15% of a data cell. The all-zero tiles deduplicate in PMTiles, so what remains is mostly the tiles that mix data and 0 along the cell's edges.
+
+For the Himalaya draft (253 cells in its box, 92 with data), the box costs about 92 + 161 × 0.68 ≈ 202 data cells of encoding: 2.2× the rectangles alone, roughly an hour against half an hour on the Mac. Open ocean inside any region's box costs the same, since the merge fills it with 0 too.
+
+This isn't worth limiting yet. An hour is acceptable for a build that runs when a region is added, and the limiting has to be done carefully: a tile on a rectangle's edge must still be encoded from the whole VRT. It's recorded as a pipeline optimisation in `docs/GENERATION.md`, for the Himalaya change to pick up if the build time bites.
 
 Alternatives considered:
 - **Build each rectangle separately and merge.** Rejected: low-zoom tiles span several rectangles and would have to be combined pixel by pixel.
-- **Delete tiles outside the rectangles after encoding.** Unnecessary if flat tiles render nothing.
+- **Delete tiles outside the rectangles after encoding.** Unnecessary, since flat tiles render nothing. It wouldn't save the encoding time either.
 
-Where a rectangle edge crosses mountains, the drop to 0 draws a line in the hillshade. That line falls on the mask's edge line, where coverage visibly ends anyway.
+Where a rectangle edge crosses high ground, the drop to 0 draws a line in the hillshade. The line is 1–2 px wide at every zoom, darker on east- and south-facing edges, and falls on the mask's edge line, where coverage visibly ends anyway (inspection views 1.2–1.4).
 
 ### 7. Names and the allowlist
 
@@ -111,7 +127,7 @@ Alternative considered: **`maplibre-contour`**, which traces contours in the bro
 
 ### 11. The test base map is the Australia extract clipped to the test regions
 
-The base map's test build keeps reading the 882 MB Australia extract. Instead of the single Bright tile, it's clipped to the bounding box of all test regions: 146–149°E, 38–36°S, which takes in the gap column between them. So locally, too, terrain never shows without a base map underneath, and the sandbox shows the mask against real labels.
+The base map's test build keeps reading the 882 MB Australia extract. Instead of the single Bright tile, it's clipped to the bounding box of all test regions: 146–149°E, 38–36°S, which takes in the gap column between them. So locally, too, terrain never shows without a base map underneath, and the sandbox shows the mask against real labels. Outside the box, the style draws only its background colour. That's the land colour, so sea and land beyond the box look the same, as the Australia-only base map does beyond Australia today (inspection view 3.6).
 
 The sandbox opens over this test base map, served by the local worker like the other test archives, and not over a third-party base map. Where it has no tiles, nothing is drawn, as in production. OpenFreeMap, ESRI and OpenTopoMap stay in the preview only as options you can pick for comparison. If the test base archive is missing, the sandbox builds it, downloading the Australia extract first if that's missing too.
 
@@ -138,10 +154,10 @@ The style templates are `styles/squiggly-outdoor.json` and `styles/hams-outdoor.
 ## Risks / Trade-offs
 
 - [Many regions mean many sources and TileJSON fetches] → Acceptable to tens of regions; worker composition is the planned next step.
-- [Until `global-basemap` lands, the base map covers only Australia] → The low-zoom world view shows Australia and nothing else, and a region elsewhere would have terrain over an empty background. Regions outside Australia are therefore only added after `global-basemap`. Nothing falls back to a third-party base map; that's a deliberate choice, so what the map shows is always our own tiles.
+- [Until `global-basemap` lands, the base map covers only Australia] → The low-zoom world view shows Australia and nothing else. Everywhere else is the style's background colour, which reads as land, even over open sea. A region elsewhere would have terrain over that background. Regions outside Australia are therefore only added after `global-basemap`. Nothing falls back to a third-party base map; that's a deliberate choice, so what the map shows is always our own tiles.
 - [The mask exists only in our style] → Anyone using the raw tiles sees no "no map here" signal. Acceptable, since we control the app.
-- [Encoding the outer box spends time on zero tiles] → Measure on the Himalaya region (253 cells in its box, 92 with data). If it matters, limit the encoder to tiles intersecting the rectangles.
-- [The flat-tile assumption is wrong and zero tiles shade visibly] → Fall back to deleting tiles outside the rectangles after encoding.
+- [Encoding the outer box spends time on zero tiles] → Measured: a zero cell costs about 0.68 of a data cell to encode, so the Himalaya box costs 2.2× its rectangles (decision 6). Accepted for now; limiting the encoder is a later optimisation.
+- [The coverage file has overlapping holes or wrongly wound rings] → Overlap breaks the mask visibly. Winding errors don't show in MapLibre at all. The generator's tests check both, and the sandbox's mask is compared against the inspection report.
 - [Renaming the terrain and contour archives moves every terrain and contour URL] → Released together with the new style; see the migration plan.
 - [Contour tiles in steep regions get very large] → A 20 m interval over 5,000 m of relief is hundreds of lines per tile, and the build neither drops features nor caps tile size. The style already hides 20 m lines until z11, but z8–10 tiles still carry them. Measure on a Bir tile; see the open questions.
 
@@ -156,7 +172,7 @@ Rollback: republish the previous style; the old archives stay served until step 
 
 ## Open Questions
 
-- The mask image and its final opacity and fade-in zoom. The change ships a placeholder pattern; these are style values, tunable later without a rebuild.
+- The mask image and its final opacity and fade-in zoom. The change ships a placeholder pattern; these are style values, tunable later without a rebuild. The image must tile seamlessly at its pixel size. The spike's placeholder didn't, and showed as a faint square grid over the mask (inspection view 3.5).
 
 Moved to the follow-up region changes, after `global-basemap`:
 - **New Zealand's rectangles.** A single box (166–179°E, 48–34°S) is the obvious start.

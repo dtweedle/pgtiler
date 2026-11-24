@@ -12,7 +12,7 @@ related:
   - "[[GENERATION]]"
   - "[[GLOSSARY]]"
   - "[[worker/README]]"
-updated: 2026-11-24
+updated: 2026-11-25
 ---
 
 # Serving
@@ -201,7 +201,13 @@ What happens when MapLibre needs a tile in production:
    the current version code, plus zoom range, bounds and `vector_layers`.
 3. **Tile requests.** MapLibre substitutes `{z}/{x}/{y}` into that template and
    requests tiles as the viewport demands — commonly tens to low hundreds per
-   map load.
+   map load. It only requests tiles that overlap the TileJSON's `bounds`, which
+   the worker copies from the archive header. A source covering one small
+   region therefore costs nothing while the map is elsewhere. That was verified
+   on 2026-11-25 by `spike-region-assumptions`, with a 1×1° terrain source: no
+   request outside its bounds at z1–12, including in a world copy 360° away.
+   It depends on the archive declaring true bounds, which archives built before
+   October 2026 don't; see [[GENERATION#Step 3 — Label the archive]].
 4. **Worker resolves the tile.** Checks the allowlist, parses the path, opens
    the archive through the R2 binding, walks header → directories → tile data,
    and returns the bytes uncompressed — see Compression below.
