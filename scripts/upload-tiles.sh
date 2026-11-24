@@ -81,8 +81,10 @@ for f in "${files[@]}"; do
     name="$(basename "$f")"
     size="$(du -h "$f" | cut -f1 | tr -d ' ')"
     echo "  ↑ ${name} (${size})..."
+    # --s3-no-check-bucket: the buckets already exist, and an R2 token scoped to
+    # objects may not create them, which rclone otherwise tries first.
     # ${a[@]+...} because bash 3.2 treats an empty array as unbound under set -u
-    rclone copyto "$f" "${R2_REMOTE}:${TARGET_BUCKET}/${name}" --progress \
+    rclone copyto "$f" "${R2_REMOTE}:${TARGET_BUCKET}/${name}" --progress --s3-no-check-bucket \
         --s3-upload-cutoff 0 --s3-chunk-size 64M ${RCLONE_ARGS[@]+"${RCLONE_ARGS[@]}"}
     echo "  ✓ ${name}"
     echo ""

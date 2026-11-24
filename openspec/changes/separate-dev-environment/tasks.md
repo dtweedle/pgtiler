@@ -39,7 +39,7 @@
 ## 3. Local tooling
 
 - [x] 3.1 Change `scripts/sandbox.sh`'s local bucket to `squiggly-maps-dev`, matching dev's binding. Verify `./scripts/sandbox.sh` starts, and its index check passes with the three test archives.
-- [ ] 3.2 Give `scripts/deploy-worker.sh --local-remote` an optional target: `dev` (the default) or `production`, which runs `wrangler dev --env production --remote`. Any further arguments still go to `wrangler dev`. Verify `--local-remote production` serves `http://localhost:8787/` listing the production archives read from `squiggly-maps-v1`. If wrangler refuses because production has no route and `workers_dev = false`, record that and use the fallback from the design: a local config binding the production bucket.
+- [x] 3.2 Give `scripts/deploy-worker.sh --local-remote` an optional target: `dev` (the default) or `production`, which runs `wrangler dev --env production --remote`. Any further arguments still go to `wrangler dev`. Verify `--local-remote production` serves `http://localhost:8787/` listing the production archives read from `squiggly-maps-v1`. If wrangler refuses because production has no route and `workers_dev = false`, record that and use the fallback from the design: a local config binding the production bucket.
 - [x] 3.3 Update the docs, bumping each note's `updated` date:
   - **`docs/DEVELOPING.md`:**
     - the abstract and the step 7 box in the diagram;
@@ -53,15 +53,15 @@
 
 ## 4. Cutover (each step needs your go-ahead: it changes Cloudflare)
 
-- [ ] 4.1 Create the bucket with `npx wrangler r2 bucket create squiggly-maps-dev`. Verify `npx wrangler r2 bucket list` shows it.
-- [ ] 4.2 Add the four variables to your `.env`. Verify `./scripts/upload-tiles.sh dev --dry-run` names `squiggly-maps-dev`.
-- [ ] 4.3 Run `./scripts/upload-tiles.sh dev`. Verify `rclone lsf` on the dev bucket shows exactly the three test archives.
-- [ ] 4.4 Run `./scripts/deploy-worker.sh dev`. Verify:
+- [x] 4.1 Create the bucket with `npx wrangler r2 bucket create squiggly-maps-dev`. Verify `npx wrangler r2 bucket list` shows it.
+- [x] 4.2 Add the four variables to your `.env`. Verify `./scripts/upload-tiles.sh dev --dry-run` names `squiggly-maps-dev`.
+- [x] 4.3 Run `./scripts/upload-tiles.sh dev`. Verify `rclone lsf` on the dev bucket shows exactly the three test archives.
+- [x] 4.4 Run `./scripts/deploy-worker.sh dev`. Verify:
   - `https://dev.tweed.nz/` lists exactly the three test archives;
   - each TileJSON's `ETag` header ends in a `-<parts>` suffix;
   - a test tile at Bright returns 200 and then an edge-cache hit.
-- [ ] 4.5 Run `./scripts/upload-style.sh dev`. Verify `https://dev.tweed.nz/styles/squiggly-outdoor.json` loads in a browser and renders the test area from dev's test archives.
-- [ ] 4.6 Verify production is untouched: `rclone lsf` on `squiggly-maps-v1` shows the same objects as before the cutover, with no `-test` archives and no `styles/` from dev.
+- [x] 4.5 Run `./scripts/upload-style.sh dev`. Verify `https://dev.tweed.nz/styles/squiggly-outdoor.json` loads in a browser and renders the test area from dev's test archives.
+- [x] 4.6 Verify production is untouched: `rclone lsf` on `squiggly-maps-v1` shows the same objects as before the cutover, with no `-test` archives and no `styles/` from dev.
 
 ## Workflow follow-up
 

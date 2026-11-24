@@ -65,7 +65,8 @@ echo ""
 name="styles/squiggly-outdoor.json"
 echo "  ↑ ${name}..."
 # ${a[@]+...} because bash 3.2 treats an empty array as unbound under set -u
-rclone copyto "$STYLE_OUT" "${R2_REMOTE}:${TARGET_BUCKET}/${name}" \
+# --s3-no-check-bucket: the bucket exists, and an object-scoped token can't create it.
+rclone copyto "$STYLE_OUT" "${R2_REMOTE}:${TARGET_BUCKET}/${name}" --s3-no-check-bucket \
     --header-upload "Content-Type: application/json" ${RCLONE_ARGS[@]+"${RCLONE_ARGS[@]}"}
 echo "  ✓ ${name}"
 echo ""

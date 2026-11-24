@@ -37,7 +37,7 @@
 - [x] 4.1 Run `./scripts/sandbox.sh`. While it runs:
   - put `styles/squiggly-outdoor.json` and a small PNG at `sprites/test.png` into the local bucket with `wrangler r2 object put … --local`;
   - check through `http://localhost:8787` that both return 200 with the right content types, a repeat with `If-None-Match` returns 304, `/coverage.geojson` returns 404 with `no-store`, and `/squiggly.v1.terrain-test.json` is still TileJSON.
-- [ ] 4.2 With your go-ahead, since it changes the shared dev deployment and bucket: deploy with `./scripts/deploy-worker.sh dev`, run `R2_PUBLIC_URL=https://dev.tweed.nz ./scripts/upload-style.sh`, and confirm `https://dev.tweed.nz/styles/squiggly-outdoor.json` loads and renders the map in a browser. Existing tile and TileJSON URLs must answer as before.
+- [x] 4.2 With your go-ahead, since it changes the dev deployment and bucket: deploy with `./scripts/deploy-worker.sh dev`, run `./scripts/upload-style.sh dev` (the environment argument from `separate-dev-environment`, which replaced `R2_PUBLIC_URL` here), and confirm `https://dev.tweed.nz/styles/squiggly-outdoor.json` loads and renders the map in a browser. Existing tile and TileJSON URLs must answer as before. Done 2026-11-24 during `separate-dev-environment`'s cutover: the style serves with TileJSON's cache headers and renders the test area in headless Chrome, and tiles and TileJSON answer 200 with an edge-cache hit on repeat.
 
 ## Workflow follow-up
 
