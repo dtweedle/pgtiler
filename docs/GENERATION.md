@@ -162,15 +162,21 @@ unmeasured.
 | Dataset | Extent | On disk | Licence |
 |---|---|---|---|
 | OSM Australia (Geofabrik) | national extract | ~0.9 GB, plus ~1.4 GB of Planetiler's auxiliary downloads | ODbL — attribution required |
-| Copernicus GLO-30 DEM | 112°–154°E, 44°–10°S | **27 GB, 868 tiles** | Copernicus — attribution required |
+| Copernicus GLO-30 DEM | the regions' rectangles; `australia` is 112°–154°E, 44°–10°S | **27 GB, 868 tiles** for `australia` | Copernicus — attribution required |
 | Natural Earth | global | fetched by Planetiler `--download` | public domain |
 
-The DEM bounding box is a 34 × 42 grid, so 1,428 tiles are possible; 868 exist
-because the rest are open ocean and Copernicus doesn't publish empty tiles. Each
-is a 1°×1° GeoTIFF of elevation in metres at 30 m resolution.
+`download-copernicus-dem.sh` fetches every 1°×1° tile inside the selected
+regions' rectangles (see [[REGIONS]]): `--region <id>`, `--test`, or every
+production region. `australia`'s one rectangle is a 34 × 42 grid, so 1,428 tiles
+are possible; 868 exist because the rest are open ocean and Copernicus doesn't
+publish empty tiles. Each is a 1°×1° GeoTIFF of elevation in metres at 30 m
+resolution. Tiles are stored once, under their Copernicus names, whichever
+regions share them. `--dry-run` lists the selection and stops.
 
 No AWS account is needed — `s3://copernicus-dem-30m` is public and the script
-uses `--no-sign-request`, downloading 10 tiles in parallel via `xargs -P`.
+uses `--no-sign-request`, downloading 10 tiles in parallel via `xargs -P`. A
+tile that doesn't exist fails quietly, since that's open ocean. The test regions
+are all land, so there a missing tile is an error.
 
 ---
 
@@ -184,21 +190,17 @@ The paths inside the VRT are **container paths** (`/data/datasets/...`), not hos
 paths. The VRT is only ever read from inside the `gdal` container, and this is
 the reason it can't be used from the host without rewriting.
 
-### The two VRTs are now the same file in all but name
+### One VRT per region
 
-`build-vrts.sh` produces both `australia-dem.vrt` and `australia-terrain.vrt`.
-They were meaningfully different when terrain covered only the Snowy Mountains
-and a 400 km radius around Manilla, NSW — about 90 tiles against the full set.
+`build-vrts.sh` builds `datasets/sources/<region>-terrain.vrt` for each selected
+region, over exactly the DEM tiles on disk inside its rectangles: 868 for
+`australia`, two for `test-bright`, one for `test-kosciuszko`. Only the terrain
+pipeline reads them. Contours read the GeoTIFFs directly.
 
-Terrain has since been expanded to all of Australia, using the same bounding box
-as the DEM download. **Both VRTs now index the identical 868 tiles.**
-
-> [!note] Nothing reads `australia-dem.vrt`
-> It's documented as the contour pipeline's input, but `generate-contours.sh`
-> loops over the GeoTIFFs in `datasets/sources/copernicus-dem/` directly and never
-> opens a VRT. Checked 2026-10-23 by searching `scripts/`. Only
-> `generate-terrain-tiles.sh` reads a VRT, `australia-terrain.vrt`. The other VRT
-> is built, described in [[CLAUDE]] and [[scripts/SCRIPTS]], and unused.
+Until 2026-11-25 it also built `australia-dem.vrt`, documented as the contour
+pipeline's input but read by nothing, with the same 868 tiles as
+`australia-terrain.vrt`. The two had differed when terrain covered only the
+Snowy Mountains and a radius around Manilla, NSW. It's no longer built.
 
 > [!info] The terrain archive now covers all of Australia
 > Until October 2026 the terrain archive covered only the Eastern Seaboard
@@ -666,14 +668,11 @@ Collected from the walkthrough above, in rough order of how much they matter:
    yet applied.
 2. **rio-rgbify runs under x86 emulation** — the 5-hour step. A native arm64
    image is the most promising speed-up, unmeasured.
-3. **`australia-dem.vrt` is built but never read,** and the two VRTs are identical
-   anyway. Drop the unused one, and correct [[CLAUDE]] and [[scripts/SCRIPTS]],
-   which say contours use it.
-4. **No incremental regeneration** — a one-tile DEM update rebuilds everything.
-5. **The contour "3× upsample" is really a same-resolution smoothing pass** — see
+3. **No incremental regeneration** — a one-tile DEM update rebuilds everything.
+4. **The contour "3× upsample" is really a same-resolution smoothing pass** — see
    [[#Why upsample before tracing]]. Fine as a smoother; the docs and the unused
    `SMOOTH_FACTOR` overstate it.
-6. **The terrain encoder spends time on 0 m cells.** Each costs about 0.68 of a
+5. **The terrain encoder spends time on 0 m cells.** Each costs about 0.68 of a
    data cell, as described in [[#What the 0 m fill looks like, and what it costs]].
    - Australia's box has 1,428 cells, of which 868 have data. By that ratio,
      about 30% of the 5-hour encode goes on ocean. That's an estimate, not a
@@ -685,6 +684,8 @@ Collected from the walkthrough above, in rough order of how much they matter:
    out half empty.
 
 Fixed along the way:
+- `australia-dem.vrt` was built but read by nothing. No longer built
+  (2026-11-25), now that there's one VRT per region.
 - The contour script advertised an `is_major` attribute it never generated.
 - `init.sh` pointed at a `generate.sh` that does not exist.
 - Terrain metadata (name, attribution, bounds), fixed in October 2026.

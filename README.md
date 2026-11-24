@@ -68,8 +68,7 @@ pgtiler/
 │   ├── sources/                         # Raw downloads — gitignored
 │   │   ├── australia.osm.pbf            # OSM extract from Geofabrik
 │   │   ├── copernicus-dem/              # 868 GeoTIFF tiles from AWS (~27 GB)
-│   │   ├── australia-dem.vrt            # VRT: all tiles (built, but nothing reads it)
-│   │   └── australia-terrain.vrt        # VRT: all tiles, read by the terrain pipeline
+│   │   └── <region>-terrain.vrt         # VRT per region, read by the terrain pipeline
 │   └── tmp/                             # Intermediate build artifacts — gitignored
 │       ├── contours/                    # GeoJSON contour files (per tile)
 │       ├── contours.mbtiles             # Intermediate vector tiles

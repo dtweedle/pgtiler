@@ -27,10 +27,11 @@ docker compose logs -f martin
 ./scripts/init.sh
 ./scripts/generate-osm-tiles.sh
 
-# Download Copernicus DEM
+# Download Copernicus DEM for the production regions in regions.yaml
+# (--region <id> for one, --test for the test regions, --dry-run to list)
 ./scripts/download-copernicus-dem.sh
 
-# Build VRT index files (terrain needs them; download-copernicus-dem.sh already runs this)
+# Build each region's VRT (terrain needs them; download-copernicus-dem.sh already runs this)
 ./scripts/build-vrts.sh
 
 # Generate contour lines (parallel, outputs PMTiles)
@@ -138,7 +139,7 @@ Martin auto-serves any `.pmtiles` or `.mbtiles` file in `tiles/`. The filename (
 
 **VRT files (built by `build-vrts.sh`):**
 - `australia-terrain.vrt` — all of Australia (868 tiles), read by terrain generation
-- `australia-dem.vrt` — the same 868 tiles; built but read by nothing. Contour generation reads the GeoTIFFs in `datasets/sources/copernicus-dem/` directly
+- one `<region>-terrain.vrt` per region in `regions.yaml`, over the DEM tiles inside its rectangles (`test-bright-terrain.vrt`, `test-kosciuszko-terrain.vrt`). Contour generation reads the GeoTIFFs in `datasets/sources/copernicus-dem/` directly
 
 **Processing pipelines (all Dockerised):**
 - OSM: `Geofabrik .osm.pbf → Planetiler → .pmtiles`

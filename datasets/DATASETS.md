@@ -16,8 +16,7 @@ This directory holds the raw data sources used to build tiles for the tiling ser
 | `sources/australia.osm.pbf` | OpenStreetMap extract for Australia (Geofabrik), ~0.9 GB |
 | `sources/*.zip` | Natural Earth, water polygons and lake centrelines, fetched by Planetiler's `--download`, ~1.4 GB |
 | `sources/copernicus-dem/*.tif` | 868 Copernicus GLO-30 DEM tiles at 30 m resolution (AWS S3), ~27 GB |
-| `sources/australia-terrain.vrt` | Virtual raster index over the DEM tiles, read by the terrain pipeline (built by `build-vrts.sh`) |
-| `sources/australia-dem.vrt` | The same index under another name. Built, but nothing reads it |
+| `sources/<region>-terrain.vrt` | Virtual raster index over a region's DEM tiles, read by the terrain pipeline (built by `build-vrts.sh`): `australia-terrain.vrt`, `test-bright-terrain.vrt`, `test-kosciuszko-terrain.vrt` |
 | `tmp/smoothed-dem/*.tif` | Smoothed DEM tiles for contour tracing, deleted when the run finishes |
 | `tmp/contours/*.geojson` | Intermediate contour line files (one per DEM tile) |
 | `tmp/contours.mbtiles` | Intermediate contour vector tiles |

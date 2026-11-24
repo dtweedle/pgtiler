@@ -12,7 +12,7 @@ related:
   - "[[SERVING]]"
   - "[[worker/README]]"
   - "[[scripts/SCRIPTS]]"
-updated: 2026-11-24
+updated: 2026-11-25
 ---
 
 # Developing
@@ -93,11 +93,11 @@ The DEM pipelines need only the test tile, not the full 27 GB download. On a new
 machine, fetch just that tile; it builds the test VRTs too:
 
 ```bash
-./scripts/download-copernicus-dem.sh --test # one tile (~44 MB), then build-vrts.sh --test
+./scripts/download-copernicus-dem.sh --test # the test regions' tiles, then build-vrts.sh --test
 ```
 
 ```bash
-./scripts/build-vrts.sh --test              # builds the -test VRTs (seconds)
+./scripts/build-vrts.sh --test              # the test regions' VRTs (seconds)
 ./scripts/generate-terrain-tiles.sh --test  # under a minute
 ./scripts/generate-contours.sh --test       # minutes
 ./scripts/generate-osm-tiles.sh --test      # minutes — still reads the full .pbf, clips with --bounds
@@ -208,7 +208,7 @@ Reference results:
 > To compare a decoded height with the raw DEM at the same point:
 > ```bash
 > docker compose run --rm gdal gdallocationinfo -valonly -wgs84 \
->   /data/datasets/sources/australia-terrain-test.vrt 146.7667 -36.7667
+>   /data/datasets/sources/test-bright-terrain.vrt 146.7667 -36.7667
 > ```
 > Arguments are longitude then latitude. Expect small differences, because the
 > tile value is resampled.
@@ -453,13 +453,11 @@ to new URLs, not a cache restore.
 
 ---
 
-## Changing the region
+## Adding a region
 
-1. Change the Geofabrik URL and filename in `scripts/download-osm-base-vectors.sh`.
-2. Change the bounding box in `scripts/download-copernicus-dem.sh` (`SOUTH`,
-   `NORTH`, `WEST`, `EAST`).
-3. Change the terrain region in `scripts/build-vrts.sh` (`TERRAIN_SOUTH`, etc.).
-   It currently matches the DEM download.
-4. Pick a test tile inside the new region in `scripts/test-config.sh`, and
-   update the summits in `scripts/check-terrain.py`.
-5. Work through this page from step 1.
+Regions are config, not code: add one to `regions.yaml` and build it with
+`--region <id>`. The steps are in [[REGIONS#Adding a region]].
+
+The base map isn't per region. It's built from the Australia extract
+(`scripts/download-osm-base-vectors.sh`), so a region outside Australia waits
+for the global base map.

@@ -10,8 +10,9 @@ Newer tooling is TypeScript, run with plain `node` (25 or later, which strips ty
 |--------|-------------|
 | `init.sh` | Creates the `datasets/` and `tiles/` directories and downloads the OSM extract. The DEM is a separate download |
 | `download-osm-base-vectors.sh` | Downloads the Australia OSM extract from Geofabrik |
-| `download-copernicus-dem.sh` | Downloads the 868 Copernicus GLO-30 DEM tiles covering Australia from AWS S3 with the AWS CLI on the host (no account needed), skipping any already present, then runs `build-vrts.sh`. With `--test`, downloads only the test tile and runs `build-vrts.sh --test` |
-| `build-vrts.sh` | Builds VRT index files from DEM tiles: `australia-terrain.vrt`, which the terrain pipeline reads, and `australia-dem.vrt`, the same 868 tiles, which nothing reads. Contours read the GeoTIFFs directly |
+| `download-copernicus-dem.sh` | Downloads the Copernicus GLO-30 DEM tiles inside the selected regions' rectangles (`--region <id>`, `--test`, or every production region; 868 for `australia`) from AWS S3 with the AWS CLI on the host (no account needed), skipping any already present, then runs `build-vrts.sh` with the same selection. `--dry-run` lists the selection and stops |
+| `build-vrts.sh` | Builds `datasets/sources/<region>-terrain.vrt` for each selected region, over the DEM tiles on disk inside its rectangles; the terrain pipeline reads it. Contours read the GeoTIFFs directly |
+| `regions.sh` | Sourced by the per-region scripts, not run directly: parses `--region <id>` / `--test`, calls `regions.ts`, and installs the scripts package on first use |
 | `generate-osm-tiles.sh` | Runs Planetiler to convert OSM data into OpenMapTiles vector tiles → `squiggly.v1.base.pmtiles` |
 | `generate-contours.sh` | Smooths each DEM tile with a cubic-spline resample, generates 20m contour lines (parallel), builds vector tiles with tippecanoe → `squiggly.v1.contours.pmtiles` |
 | `generate-terrain-tiles.sh` | Merges terrain VRT to clean GeoTIFF, encodes as RGB terrain tiles (terrarium encoding) with rio-rgbify, sets name/attribution/bounds, converts with its temp file in `datasets/tmp/` → `squiggly.v1.terrain.pmtiles`. `RGBIFY_WORKERS=N` sets the worker count (default: Docker's CPUs). The conversion takes hours at full scale: see [GENERATION.md](../docs/GENERATION.md#problem-1--no-index-on-the-tiles-table) |

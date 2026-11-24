@@ -1,35 +1,33 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Build Virtual Raster (VRT) index files from downloaded Copernicus DEM tiles.
+# Build each selected region's Virtual Raster (VRT) from its downloaded
+# Copernicus DEM tiles.
 #
-# VRTs are lightweight XML files that let GDAL tools treat many .tif files
-# as a single seamless raster — no pixel data is copied.
+# Usage:
+#   ./scripts/build-vrts.sh                  Every production region (regions.yaml)
+#   ./scripts/build-vrts.sh --region <id>    One region
+#   ./scripts/build-vrts.sh --test           The test regions
 #
-# Outputs:
-#   australia-dem.vrt      — all tiles (used by contour generation)
-#   australia-terrain.vrt  — all of Australia (used by terrain generation)
-#
-# With --test, also builds:
-#   australia-dem-test.vrt     — single Bright tile
-#   australia-terrain-test.vrt — single Bright tile
+# Writes datasets/sources/<region>-terrain.vrt over exactly the local tiles inside
+# that region's rectangles, which the terrain pipeline reads. A VRT is a small
+# XML index that lets GDAL treat many .tif files as one seamless raster, with no
+# pixel data copied. Contours read the GeoTIFFs directly and need no VRT.
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 DEM_DIR="$PROJECT_DIR/datasets/sources/copernicus-dem"
 
-# ── Test mode ────────────────────────────────────────────────────────────
-TEST_MODE=false
-if [[ "${1:-}" == "--test" ]]; then
-    TEST_MODE=true
-    source "$SCRIPT_DIR/test-config.sh"
+source "$SCRIPT_DIR/regions.sh"
+parse_selection "$@"
+if ((${#EXTRA_ARGS[@]} > 0)); then
+    case "${EXTRA_ARGS[0]}" in
+        -h|--help) sed -n '/^# Usage:/,/^$/p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        *) echo "Error: unknown argument '${EXTRA_ARGS[0]}'."; exit 1 ;;
+    esac
 fi
 
-# Terrain: all of Australia (mainland + Tasmania)
-TERRAIN_SOUTH=-44
-TERRAIN_NORTH=-10
-TERRAIN_WEST=112
-TERRAIN_EAST=154
+read_lines REGION_IDS regions ids
 
 # ── Preflight checks ────────────────────────────────────────────────────
 
@@ -39,74 +37,49 @@ if [[ ! -d "$DEM_DIR" ]] || [[ -z "$(ls "$DEM_DIR"/*.tif 2>/dev/null)" ]]; then
     exit 1
 fi
 
-# ── Helper: build a VRT from tiles within a bounding box ─────────────────
-
-build_vrt() {
-    local vrt_name="$1"
-    local bb_south="$2" bb_north="$3" bb_west="$4" bb_east="$5"
-
-    local vrt_path="$PROJECT_DIR/datasets/sources/${vrt_name}.vrt"
-    local container_vrt="/data/datasets/sources/${vrt_name}.vrt"
-
-    # Collect container paths for tiles within the bounding box
-    local inputs=()
-    for ((lat=bb_south; lat<bb_north; lat++)); do
-        for ((lon=bb_west; lon<bb_east; lon++)); do
-            if ((lat >= 0)); then lp="N"; lv=$(printf "%02d" $lat)
-            else lp="S"; lv=$(printf "%02d" $((-lat))); fi
-            if ((lon >= 0)); then op="E"; ov=$(printf "%03d" $lon)
-            else op="W"; ov=$(printf "%03d" $((-lon))); fi
-            local f="$DEM_DIR/Copernicus_DSM_COG_10_${lp}${lv}_00_${op}${ov}_00_DEM.tif"
-            [[ -f "$f" ]] && inputs+=("/data/datasets/sources/copernicus-dem/$(basename "$f")")
-        done
-    done
-
-    if [[ ${#inputs[@]} -eq 0 ]]; then
-        echo "  ⚠ No tiles found for ${vrt_name} — skipping"
-        return
-    fi
-
-    docker compose run --rm gdal \
-        gdalbuildvrt \
-        "$container_vrt" \
-        "${inputs[@]}"
-
-    echo "  ${vrt_name}.vrt — $(grep -c '<SourceFilename' "$vrt_path") tiles"
-}
-
-# ── Build Virtual Rasters ────────────────────────────────────────────────
+# ── Build one VRT per region ─────────────────────────────────────────────
 
 echo ""
 echo "════════════════════════════════════════════════════════════════════"
-echo "  Building Virtual Rasters (VRT)"
+echo "  Building Virtual Rasters (VRT): ${REGION_IDS[*]}"
 echo "════════════════════════════════════════════════════════════════════"
 echo ""
 echo "  Paths inside VRTs use Docker container paths (/data/datasets/...)"
 echo "  so the gdal container can read them directly."
 echo ""
 
-# Full Australia VRT — used by contour generation
-echo "  All of Australia (for contours):"
-docker compose run --rm gdal \
-    sh -c 'gdalbuildvrt /data/datasets/sources/australia-dem.vrt /data/datasets/sources/copernicus-dem/*.tif'
-echo "  australia-dem.vrt — $(grep -c '<SourceFilename' "$PROJECT_DIR/datasets/sources/australia-dem.vrt") tiles"
+for region in "${REGION_IDS[@]}"; do
+    read_lines TILES node "$SCRIPT_DIR/regions.ts" tiles --region "$region"
 
-# Terrain subset VRT — used by terrain tile generation
-echo ""
-echo "  Terrain region (all of Australia):"
-build_vrt "australia-terrain" "$TERRAIN_SOUTH" "$TERRAIN_NORTH" "$TERRAIN_WEST" "$TERRAIN_EAST"
+    # Container paths of the tiles on disk. Open-ocean cells have no tile.
+    inputs=()
+    for tile in "${TILES[@]}"; do
+        [[ -f "$DEM_DIR/${tile}.tif" ]] && inputs+=("/data/datasets/sources/copernicus-dem/${tile}.tif")
+    done
 
-# Test VRTs — single Bright tile
-if $TEST_MODE; then
-    echo ""
-    echo "  Test (Bright, VIC):"
-    build_vrt "australia-dem-test" "$TEST_SOUTH" "$TEST_NORTH" "$TEST_WEST" "$TEST_EAST"
-    build_vrt "australia-terrain-test" "$TEST_SOUTH" "$TEST_NORTH" "$TEST_WEST" "$TEST_EAST"
-fi
+    vrt_path="$PROJECT_DIR/datasets/sources/${region}-terrain.vrt"
+    if ((${#inputs[@]} == 0)); then
+        echo "  ⚠ ${region}: none of its ${#TILES[@]} DEM tiles are on disk — skipping"
+        echo "    Run ./scripts/download-copernicus-dem.sh --region ${region}"
+        continue
+    fi
+
+    docker compose run --rm -T gdal \
+        gdalbuildvrt -q -overwrite \
+        "/data/datasets/sources/${region}-terrain.vrt" \
+        "${inputs[@]}"
+
+    count="$(grep -c '<SourceFilename' "$vrt_path")"
+    if ((count < ${#TILES[@]})); then
+        echo "  ${region}-terrain.vrt — ${count} of ${#TILES[@]} tiles (the rest are open ocean)"
+    else
+        echo "  ${region}-terrain.vrt — ${count} tiles"
+    fi
+done
 
 echo ""
 echo "Done. VRTs written to datasets/sources/"
 echo ""
 echo "Next steps:"
-echo "  ./scripts/generate-contours.sh     — vector contour lines (uses australia-dem.vrt)"
-echo "  ./scripts/generate-terrain-tiles.sh — RGB terrain tiles (uses australia-terrain.vrt)"
+echo "  ./scripts/generate-terrain-tiles.sh ${SELECTION[*]-}  — RGB terrain tiles (reads the VRTs)"
+echo "  ./scripts/generate-contours.sh ${SELECTION[*]-}       — vector contour lines (reads the GeoTIFFs)"

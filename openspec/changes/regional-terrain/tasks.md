@@ -77,14 +77,14 @@ Groups 1–9 change only local files, the local sandbox and the repo. Group 10 t
 
 ## 3. DEM download and VRTs per region
 
-- [ ] 3.1 Make `download-copernicus-dem.sh` take the region selection and fetch exactly the selected regions' DEM tiles, listed by `regions.ts`. It still skips tiles already on disk and tiles Copernicus doesn't publish. A missing tile in a test region stays an error, since all three are land. It then builds the same selection's VRTs. Verify:
+- [x] 3.1 Make `download-copernicus-dem.sh` take the region selection and fetch exactly the selected regions' DEM tiles, listed by `regions.ts`. It still skips tiles already on disk and tiles Copernicus doesn't publish. A missing tile in a test region stays an error, since all three are land. It then builds the same selection's VRTs. Verify:
   - `--test` reports 3 tiles in its selection;
   - `--region australia` reports 1,428;
   - `--region nz` exits listing the region ids.
-- [ ] 3.2 Make `build-vrts.sh` build `datasets/sources/<region>-terrain.vrt` for each selected region, from exactly the local tiles inside its rectangles. It stops building `australia-dem.vrt`, which nothing reads, and the `-test` VRTs. Verify:
+- [x] 3.2 Make `build-vrts.sh` build `datasets/sources/<region>-terrain.vrt` for each selected region, from exactly the local tiles inside its rectangles. It stops building `australia-dem.vrt`, which nothing reads, and the `-test` VRTs. Verify:
   - `--test` writes `test-bright-terrain.vrt` with 2 sources and `test-kosciuszko-terrain.vrt` with 1;
   - `--region australia` writes `australia-terrain.vrt` with 868.
-- [ ] 3.3 Update the docs:
+- [x] 3.3 Update the docs:
   - `docs/GENERATION.md`'s source-data and VRT sections: one VRT per region, and known gap 3 fixed;
   - `CLAUDE.md`'s VRT list and commands;
   - `scripts/SCRIPTS.md`.

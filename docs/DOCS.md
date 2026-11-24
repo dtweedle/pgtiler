@@ -56,7 +56,7 @@ flowchart LR
 What is known to be wrong, unverified or undecided, gathered in one place:
 
 - [[GENERATION#Known gaps]] — the slow terrain conversion (no MBTiles index),
-  emulated rio-rgbify, the unused VRT, no incremental rebuilds
+  emulated rio-rgbify, no incremental rebuilds, time spent encoding open ocean
 - [[CACHING#Assumptions]] — Cloudflare and R2 behaviour we rely on but don't control
 - [[CACHING#Open questions]] — dev exposure, TileJSON revalidation, cold starts
 - [[SERVING#Assumptions]] — naming conventions nothing enforces
