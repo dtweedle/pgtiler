@@ -41,14 +41,6 @@ Every archive, VRT and intermediate file a test run writes SHALL carry the `-tes
 - **WHEN** a test terrain build runs
 - **THEN** the full archive and its intermediates in `datasets/tmp/` are unchanged
 
-### Requirement: Test outputs are never published
-The archive upload SHALL skip every `-test` archive.
-
-#### Scenario: Upload with test archives present
-- **GIVEN** `tiles/` holds full and `-test` archives
-- **WHEN** the operator runs `./scripts/upload-tiles.sh`
-- **THEN** only the full archives are uploaded
-
 ### Requirement: Test mode reads the full builds' source data
 Test mode SHALL read the same downloaded OSM extract and DEM tiles as a full build, so no extra download is required to use it once the sources are on disk.
 
@@ -170,3 +162,15 @@ If port 8787 or 8080 is already in use, the sandbox SHALL exit with an error nam
 - **GIVEN** `./scripts/deploy-worker.sh --local` is running in another terminal
 - **WHEN** the operator runs the sandbox
 - **THEN** it exits non-zero, naming port 8787 as in use
+
+### Requirement: Test outputs are published to dev only
+The test archives SHALL be published only by `./scripts/upload-tiles.sh dev`, to the dev bucket. A production upload SHALL skip every test archive, whatever else is in `tiles/`.
+
+#### Scenario: Upload with test archives present
+- **GIVEN** `tiles/` holds full and `-test` archives
+- **WHEN** the operator runs `./scripts/upload-tiles.sh production`
+- **THEN** only the full archives are uploaded
+
+#### Scenario: Publishing the test data
+- **WHEN** the operator runs `./scripts/upload-tiles.sh dev`
+- **THEN** exactly the `-test` archives are uploaded, to the dev bucket

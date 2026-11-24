@@ -408,7 +408,7 @@ leaves no doubt:
 source .env
 rclone copyto tiles/squiggly.v1.terrain.pmtiles \
   "$R2_REMOTE:$R2_BUCKET_PRODUCTION/squiggly.v1.terrain.pmtiles" \
-  --progress --s3-upload-cutoff 0 --s3-chunk-size 64M
+  --progress --s3-no-check-bucket --s3-upload-cutoff 0 --s3-chunk-size 64M
 ```
 
 Keep the 64 MB part size. A multipart ETag depends on it, and the tile version
