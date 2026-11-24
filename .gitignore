@@ -13,6 +13,9 @@ datasets/tmp/
 # Generated preview config (created by preview.sh from .env)
 preview/config.js
 
+# Generated style sets: styles, coverage file and sprite (scripts/generate-styles.ts)
+build/
+
 # Obsidian — share the vault settings, ignore per-machine state
 .obsidian/*
 !.obsidian/app.json

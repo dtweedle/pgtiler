@@ -25,9 +25,9 @@ updated: 2026-11-25
 > region is an edit to that file plus a build, not a script change.
 
 > [!warning] In progress: the pipelines don't read `regions.yaml` yet
-> The config, its validation and `scripts/regions.ts` exist. The DEM download,
-> terrain and contour builds, styles, uploads and sandbox still use the fixed
-> Australia box and the single Bright test tile, until `regional-terrain`'s
+> The config, its validation, `scripts/regions.ts` and the style generator exist.
+> The DEM download, terrain and contour builds, uploads and sandbox still use the
+> fixed Australia box and the single Bright test tile, until `regional-terrain`'s
 > remaining task groups land. This note describes where that change is going.
 
 ---
@@ -132,6 +132,97 @@ names, so the first deploy with a generated allowlist can't take users' tiles aw
 
 Once nothing requests them, remove them from `still_served`, redeploy both workers
 and delete the objects.
+
+## The coverage file and the mask
+
+`coverage.geojson` says where the map has detail, for the style and for the app:
+
+| Feature | Properties | Geometry |
+|---|---|---|
+| The mask, first | `kind: "mask"` | The world, -180..180 and ±85.0511 (the Web Mercator limit), with a hole for each covered area |
+| One per region | `kind: "region"`, `id`, `name` | The area the region covers |
+
+Each set of styles has its own file: the production regions' for production, the
+test regions' for dev and the sandbox. A test region never appears in production
+coverage.
+
+How it's built (`scripts/lib/coverage.ts`):
+- **Rectangles become 1° cells,** and the boundary of their union is traced
+  cell edge by cell edge. Overlapping rectangles, within a region or between
+  regions, merge exactly. That's required, not tidiness: in the spike, two
+  overlapping holes broke the fill's triangulation, clearing areas far from any
+  region and masking parts of the regions (inspection view 3.9).
+- **Areas touching only at a corner stay separate holes,** rather than one ring
+  pinched at a point.
+- **A gap enclosed by regions is masked too,** as a polygon of its own.
+- **Rings follow RFC 7946:** outer rings counter-clockwise, holes clockwise.
+  MapLibre renders a wrongly wound hole exactly like a correct one, so only the
+  tests would catch a winding bug.
+
+The app can test whether a point (a flight, a launch) is covered against the
+region features; they're polygons.
+
+> [!note] A region reaching ±180° is untested
+> Its hole would touch the world ring's edge. None is planned: mainland New
+> Zealand is 166–179°E. A region crossing the antimeridian has to be written as
+> two rectangles, since each needs west < east.
+
+### How the style draws it
+
+Both layers sit directly below the first label layer, so place names stay sharp
+above the mask while everything else (roads, rivers, land cover, hillshade) is
+under it:
+- **The fill** uses the sprite's `no-coverage` pattern, at opacity 0 at z4 rising
+  to 0.7 at z5. The global view stays clean, and someone who wanders out of a
+  region can still find their way.
+- **The edge line** is drawn from the region features, never the mask, whose
+  world ring would put a line down the antimeridian. Dashed, 2 px, `#5c4a2a`,
+  fading in with the fill.
+
+The pattern is a placeholder: pale diagonal hatching. Final artwork is still
+open. Whatever replaces it must tile seamlessly at its pixel size; the spike's
+first placeholder didn't, and showed as a faint square grid. The zooms, opacity
+and colours are style values, tunable without a rebuild.
+
+`spike-region-assumptions` verified this rendering: holes, labels, edge line,
+fade and the antimeridian. See its inspection report (link below).
+
+## Generated styles
+
+The files in `styles/` are templates. Each names one base, terrain and contour
+source, as the styles did before regions. `scripts/generate-styles.ts` turns
+them into a set, the styles plus the coverage file and sprite they use, for one
+place they're served from:
+
+| Set | Regions | Base map | Host | Used by |
+|---|---|---|---|---|
+| `production` | every non-test region | `squiggly.v1.base` | `--host`, `PRODUCTION_URL` | `upload-style.sh production` |
+| `dev` | the test regions | `squiggly.v1.base-test` | `--host`, `DEV_URL` | `upload-style.sh dev` |
+| `test` | the test regions | `squiggly.v1.base-test` | `http://localhost:8787` | the sandbox |
+
+A set is written to `build/<set>/` (gitignored, replaced on each run) at the
+paths the worker serves it from: `styles/<name>.json`, `coverage.geojson` and
+`sprites/squiggly{,@2x}.{json,png}`.
+
+For each template the generator:
+- points the base source at the set's base archive;
+- replaces the terrain and contour sources with one pair per region, named
+  `<source>-<region>`, and repeats every layer reading them once per region, in
+  place, as `<layer>-<region>`;
+- drops the 3D `terrain` block and its source. 3D needs one terrain source
+  covering every region, so it waits until coverage is global;
+- adds the coverage source and the two mask layers;
+- sets the sprite to `{host}/sprites/squiggly`, and records the set and regions
+  in the style's `metadata`.
+
+```bash
+node scripts/generate-styles.ts test                                     # build/test/
+node scripts/generate-styles.ts production --host https://maps.tweed.nz  # build/production/
+```
+
+Edit the template, never a generated file. Every generated style is checked by
+`npm --prefix scripts test`, including that it reaches no host but its own
+(apart from the glyphs).
 
 ## Adding a region
 

@@ -238,6 +238,14 @@ Terrain appears twice deliberately: once feeding the `hillshade` layer (shaded
 relief drawn into the map) and once feeding the top-level `terrain` block (3D
 elevation of the whole scene). Same archive, two consumers.
 
+> [!info] The files in `styles/` are becoming templates
+> `scripts/generate-styles.ts` turns each one into the style for a set of
+> regions. The generated style has one terrain and one contour source per
+> region, the "no map here" mask, and the `squiggly` sprite. It has no 3D
+> terrain, which needs one terrain source covering every region. See
+> [[REGIONS#Generated styles]]. Until `upload-style.sh` moves onto the generator
+> (`regional-terrain`, task 7.3), it publishes the template as described below.
+
 `upload-style.sh dev|production` rewrites the host in these URLs to that
 environment's URL and uploads the result to `styles/squiggly-outdoor.json` in that
 environment's own bucket, where its worker serves it at

@@ -82,7 +82,8 @@ pgtiler/
 │   ├── squiggly.v1.base.pmtiles         # OSM base map vector tiles
 │   ├── squiggly.v1.contours.pmtiles     # Vector contour lines
 │   └── squiggly.v1.terrain.pmtiles      # RGB-encoded terrain (hillshade + 3D)
-├── styles/                              # Production MapLibre styles (uploaded to R2)
+├── build/                               # Generated style sets (generate-styles.ts) — gitignored
+├── styles/                              # Style templates; generate-styles.ts makes the served styles
 │   ├── squiggly-outdoor.json
 │   └── hams-outdoor.json
 ├── preview/
@@ -119,6 +120,7 @@ pgtiler/
 │   ├── preview.sh                       # Start local preview server
 │   ├── sandbox.sh                       # Test area via the local worker + preview
 │   ├── regions.ts                       # regions.yaml for the shell scripts (node)
+│   ├── generate-styles.ts               # Styles, coverage file and sprite per set (node)
 │   ├── lib/                             # TypeScript modules + tests (npm --prefix scripts test)
 │   ├── package.json                     # Script tooling's one dependency: the YAML parser
 │   └── SCRIPTS.md                       # Script documentation

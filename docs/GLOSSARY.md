@@ -238,3 +238,16 @@ A [[#Region|region]] flagged `test: true` in `regions.yaml`: small enough to bui
 in minutes, used by the local sandbox and published only to dev, never to
 production. There are two, `test-bright` and `test-kosciuszko`, three DEM tiles in
 all. See [[REGIONS#The test regions]].
+
+### Coverage file
+
+`coverage.geojson`: the [[#Mask|mask]] plus one polygon per [[#Region|region]],
+generated from `regions.yaml` for each style set. The style draws it; the app can
+test points against its region polygons. See [[REGIONS#The coverage file and the mask]].
+
+### Mask
+
+The "no map here" layer: a translucent pattern over the whole world except the
+regions, drawn below the labels and fading in between z4 and z5, with a dashed
+edge line along each region's boundary. Lives in the style, not in any tiles. See
+[[REGIONS#How the style draws it]].

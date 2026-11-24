@@ -40,7 +40,7 @@ Groups 1–9 change only local files, the local sandbox and the repo. Group 10 t
 
 ## 2. Coverage file, sprite and generated styles
 
-- [ ] 2.1 Write `scripts/lib/coverage.ts`. It merges a set's rectangles into a union of 1° cells and traces the union's boundary into rings. It emits:
+- [x] 2.1 Write `scripts/lib/coverage.ts`. It merges a set's rectangles into a union of 1° cells and traces the union's boundary into rings. It emits:
   - the world mask: an outer ring over -180..180 and ±85.0511, counter-clockwise, with one clockwise hole per connected area;
   - one outline feature per region, carrying its `id`.
 
@@ -51,10 +51,10 @@ Groups 1–9 change only local files, the local sandbox and the repo. Group 10 t
   - every ring is wound as required;
   - two adjoining regions give one hole and two outlines;
   - 146.96°E, 36.73°S falls inside test-bright's outline.
-- [ ] 2.2 Write `scripts/lib/sprite.ts`. It produces the `squiggly` sprite sheets at 1× and 2× (`.json` plus `.png`), holding a placeholder `no-coverage` hatch, and encodes the PNGs with `node:zlib`. The hatch's period divides the image size, so it tiles seamlessly; the spike's placeholder didn't, and showed a grid. Verify with `node --test`:
+- [x] 2.2 Write `scripts/lib/sprite.ts`. It produces the `squiggly` sprite sheets at 1× and 2× (`.json` plus `.png`), holding a placeholder `no-coverage` hatch, and encodes the PNGs with `node:zlib`. The hatch's period divides the image size, so it tiles seamlessly; the spike's placeholder didn't, and showed a grid. Verify with `node --test`:
   - each PNG decodes to the size its JSON declares, at `pixelRatio` 1 and 2;
   - the pattern's left and right columns continue each other, and so do its top and bottom rows.
-- [ ] 2.3 Write `scripts/generate-styles.ts <production|dev|test> --host <url>`. It writes `build/<set>/`, holding `styles/squiggly-outdoor.json`, `styles/hams-outdoor.json`, `coverage.geojson` and `sprites/squiggly{,@2x}.{json,png}`. For each template it:
+- [x] 2.3 Write `scripts/generate-styles.ts <production|dev|test> --host <url>`. It writes `build/<set>/`, holding `styles/squiggly-outdoor.json`, `styles/hams-outdoor.json`, `coverage.geojson` and `sprites/squiggly{,@2x}.{json,png}`. For each template it:
   - points the base source at `{host}/squiggly.v1.base.json`, or `squiggly.v1.base-test.json` for dev and test;
   - replaces the terrain and contour sources with one pair per region, and repeats each layer reading them once per region, in place;
   - drops the 3D `terrain` block and its source;
@@ -67,7 +67,7 @@ Groups 1–9 change only local files, the local sandbox and the repo. Group 10 t
   - there's no `terrain`;
   - the production sources are on the host and name only australia;
   - no generated style holds a URL off the host, apart from the glyphs.
-- [ ] 2.4 Document the generated styles:
+- [x] 2.4 Document the generated styles:
   - in `docs/SERVING.md`, "How a style consumes it": `styles/` become templates;
   - in `docs/REGIONS.md`: the coverage file and the mask, linking the spike's inspection report;
   - `CLAUDE.md`'s note that `styles/*.json` reference `maps.tweed.nz`;
