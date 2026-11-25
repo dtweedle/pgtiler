@@ -290,6 +290,38 @@ map.setTerrain({ source: 'terrain-3d', exaggeration: 1.5 });
 
 ---
 
+## Reading heights from a server
+
+Anything that needs elevation, such as a server computing heights for flights,
+reads the terrain the same way a map does: through the worker's tile API, never
+the `.pmtiles` file. The worker doesn't serve raw archive files, so
+`/{archive}.pmtiles` returns 404. Since 2026-11-24, when `maps.tweed.nz` stopped
+being the bucket's public domain, a client still reading
+`/squiggly.v1.terrain.pmtiles` with byte ranges has been getting nothing but 404s.
+
+1. **Find the region.** The point's region is the `kind: "region"` feature in
+   `{host}/coverage.geojson` that contains it; its terrain archive is
+   `squiggly.v1.terrain.<id>`. Outside every region there's no terrain. Today
+   the only production region is `australia`.
+2. **Read its TileJSON** from `{host}/squiggly.v1.terrain.<id>.json`. Keep it for
+   its 5-minute TTL. `tiles[0]` is the tile URL template, with the current
+   [[GLOSSARY#Version code|version code]], and `maxzoom` is 12.
+3. **Fetch the tile** containing the point at z12: x and y are the usual Web
+   Mercator tile coordinates. Tile URLs are content-addressed, so a server can
+   cache each one for as long as it likes. A 204 means the archive has no tile
+   there.
+4. **Decode the pixel.** Tiles are 512 × 512 terrarium PNGs: height in metres
+   is `R × 256 + G + B / 256 − 32768`. Take the pixel at the point's fractional
+   position in the tile. Open ocean, and cells inside a region's box but outside
+   its rectangles, decode to 0 m.
+
+`scripts/lib/terrain.ts` does steps 3 and 4: `lonLatToTile`, `decodeTerrarium`
+and `elevationAt`, which `check-terrain.ts` uses against an MBTiles. Plain
+TypeScript, with PNG decoding on `node:zlib` alone (`scripts/lib/png.ts`).
+
+The pre-regions name, `squiggly.v1.terrain`, is still served while clients move
+off it, but new code should use the per-region archives.
+
 ## Serving locally against a deployed worker
 
 The preview page reads its tile host from `R2_PUBLIC_URL`, so a locally served
