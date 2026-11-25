@@ -9,12 +9,15 @@ This directory holds the raw data sources used to build tiles for the tiling ser
 - `sources/` — raw downloads (`.osm.pbf`, `.tif`) and the VRTs built from them
 - `tmp/` — intermediate build artifacts (GeoTIFF, GeoJSON, MBTiles) and temp files
 - `tmp/planetiler/` — Planetiler's temp directory. Planetiler empties it, so it's kept apart from everything else in `tmp/`
+- `tmp/base-global/` — where the planet build stages its archive before naming it and moving it into `tiles/`
 
 ## Current data sources
 
 | Path | Description |
 |------|-------------|
-| `sources/australia.osm.pbf` | OpenStreetMap extract for Australia (Geofabrik), ~0.9 GB |
+| `sources/planet.osm.pbf` | The OpenStreetMap planet (AWS open-data copy), ~96 GB: the global base map's input. Delete it to fetch a fresh one on the next build |
+| `sources/planetiler/` | The pinned Planetiler jar the planet build runs natively, checked against its published SHA-256 |
+| `sources/australia.osm.pbf` | OpenStreetMap extract for Australia (Geofabrik), ~0.9 GB: the test base map's input |
 | `sources/*.zip` | Natural Earth, water polygons and lake centrelines, fetched by Planetiler's `--download`, ~1.4 GB |
 | `sources/copernicus-dem/*.tif` | 868 Copernicus GLO-30 DEM tiles at 30 m resolution (AWS S3), ~27 GB |
 | `sources/<region>-terrain.vrt` | Virtual raster index over a region's DEM tiles, read by the terrain pipeline (built by `build-vrts.sh`): `australia-terrain.vrt`, `test-bright-terrain.vrt`, `test-kosciuszko-terrain.vrt` |

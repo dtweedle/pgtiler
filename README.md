@@ -26,15 +26,16 @@ and backlinks. On GitHub those links show as plain text.
 - [AWS CLI](https://aws.amazon.com/cli/) — Copernicus DEM download, no AWS account needed
 - [Python 3](https://www.python.org/) — preview server
 - [Node.js](https://nodejs.org/) 25 or later, with npm — the TypeScript tooling in `scripts/` (regions, styles, `check-terrain.ts`) and the worker
+- [Java](https://openjdk.org/) 25 or later — only for the global base map, which runs Planetiler natively (`brew install openjdk@25`)
 - [rclone](https://rclone.org/) — only for publishing (R2 uploads)
-- **Disk:** ~2.4 GB for the OSM extract and Planetiler's downloads, ~27 GB Copernicus DEM (868 tiles), ~58 GB of archives (52 GB of it terrain). A full-Australia terrain build needs about another 175 GB while it runs. See [DEVELOPING.md](docs/DEVELOPING.md#5--pre-flight-and-the-full-build).
+- **Disk:** ~2.4 GB for the OSM extract and Planetiler's downloads, ~27 GB Copernicus DEM (868 tiles), ~58 GB of Australian terrain and contour archives, and for the global base map ~96 GB of planet plus its 85 GB archive. A full-Australia terrain build needs about another 175 GB while it runs, and a planet build about 224 GB. See [DEVELOPING.md](docs/DEVELOPING.md#5--pre-flight-and-the-full-build).
 
 ## Quick start
 
 ```bash
 docker compose up -d                       # 1. Martin tile server on :3000
-./scripts/init.sh                          # 2. OSM extract
-./scripts/generate-osm-tiles.sh            #    → base map
+./scripts/init.sh                          # 2. OSM Australia extract (the test base map's input)
+./scripts/generate-osm-tiles.sh            #    → global base map: downloads the planet, ~5.5 h, Java 25
 ./scripts/download-copernicus-dem.sh       # 3. DEM tiles (also builds the VRTs)
 ./scripts/generate-contours.sh             # 4. contours   — hours
 ./scripts/generate-terrain-tiles.sh        #    terrain    — hours

@@ -20,7 +20,7 @@ Groups 1–3 change only the repo and local files. Group 4 uploads to the produc
 
 ## 2. The planet build in `generate-osm-tiles.sh`
 
-- [ ] 2.1 Without `--test`, make `generate-osm-tiles.sh` build the global base map as design decisions 2–5 describe:
+- [x] 2.1 Without `--test`, make `generate-osm-tiles.sh` build the global base map as design decisions 2–5 describe:
   - check for Java 25 or later and enough free disk (250 GB, plus 100 GB if the planet must be downloaded);
   - fetch the pinned Planetiler jar into `datasets/sources/planetiler/` and verify its SHA-256;
   - download the planet if it's missing;
@@ -29,7 +29,7 @@ Groups 1–3 change only the repo and local files. Group 4 uploads to the produc
   - move it into `tiles/squiggly.v1.base-global.pmtiles` only on success.
 
   `--test` is unchanged. `OSM_PBF` overrides the input, for testing. Verify by running the native path with `OSM_PBF=datasets/sources/australia.osm.pbf` and a scratch output name: the jar is fetched and checked, the build completes, the metadata name is set, and the archive lands in `tiles/` only at the end. Also verify the resource check refuses when the threshold is raised above the free disk, and a corrupted jar is refused. Delete the scratch outputs afterwards.
-- [ ] 2.2 Update the docs:
+- [x] 2.2 Update the docs:
   - `docs/GENERATION.md`: pipeline 1, the source data, regeneration cost and the measured trial;
   - `docs/DEVELOPING.md`: pre-flight for a planet build;
   - the README's prerequisites (Java 25) and disk figures.

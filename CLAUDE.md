@@ -25,7 +25,7 @@ docker compose logs -f martin
 
 # Download OSM data + generate base map tiles
 ./scripts/init.sh
-./scripts/generate-osm-tiles.sh
+./scripts/generate-osm-tiles.sh   # the global base map from the OSM planet: native Java 25, ~5.5 h, 250 GB free
 
 # Download Copernicus DEM for the production regions in regions.yaml
 # (--region <id> for one, --test for the test regions, --dry-run to list)

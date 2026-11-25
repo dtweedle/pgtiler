@@ -394,6 +394,29 @@ Layout, config and deploy targets are in [[worker/README]].
 caffeinate -is ./scripts/generate-terrain-tiles.sh --region australia
 ```
 
+### The global base map
+
+The planet build checks Java and disk itself and stops before the disk fills, so
+its pre-flight is short:
+
+- [ ] **Java 25 or later** (`java -version`; `brew install openjdk@25`).
+- [ ] **Disk:** 250 GB free, or 350 GB if `datasets/sources/planet.osm.pbf` isn't
+  downloaded yet. Delete that file first if you want fresh OSM data.
+- [ ] **Time:** about 5.5 hours including the download, so start it overnight. It
+  keeps the Mac awake itself.
+- [ ] **Nothing else using Planetiler's temp directory** (`datasets/tmp/planetiler/`),
+  such as a `--test` base-map build: Planetiler empties it.
+
+```bash
+./scripts/generate-osm-tiles.sh
+docker compose restart martin   # then check tiles/squiggly.v1.base-global.pmtiles in the preview
+```
+
+> [!note] Docker can keep a replaced archive's disk space
+> After an archive in `tiles/` is replaced, Docker Desktop's file sharing can
+> keep the old file open, so its space isn't freed even after Martin restarts.
+> Restarting Docker Desktop releases it.
+
 ## 6 · Check the full output
 
 Run the same checks as step 2 at full scale:

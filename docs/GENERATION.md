@@ -44,7 +44,7 @@ Three independent pipelines producing three archives. Two of them share a source
 
 ```mermaid
 flowchart TD
-    G["Geofabrik<br/>australia.osm.pbf"] --> P["Planetiler"] --> B[("squiggly.v1.base")]
+    G["OSM planet<br/>planet.osm.pbf"] --> P["Planetiler"] --> B[("squiggly.v1.base-global")]
     C["Copernicus GLO-30<br/>868 GeoTIFFs"] --> W1["gdalwarp smooth<br/>one tile at a time"] --> GC["gdal_contour"] --> T["tippecanoe"] --> CO[("squiggly.v1.contours")]
     C --> V["a VRT per region"] --> W2["gdalwarp merge over the region's box"] --> RG["rio-rgbify"] --> TE[("squiggly.v1.terrain.REGION")]
 ```
@@ -162,7 +162,8 @@ unmeasured.
 
 | Dataset | Extent | On disk | Licence |
 |---|---|---|---|
-| OSM Australia (Geofabrik) | national extract | ~0.9 GB, plus ~1.4 GB of Planetiler's auxiliary downloads | ODbL — attribution required |
+| OSM planet (AWS open-data copy) | the world, for the global base map | ~96 GB | ODbL — attribution required |
+| OSM Australia (Geofabrik) | national extract, for the test base map | ~0.9 GB, plus ~1.4 GB of Planetiler's auxiliary downloads | ODbL — attribution required |
 | Copernicus GLO-30 DEM | the regions' rectangles; `australia` is 112°–154°E, 44°–10°S | **27 GB, 868 tiles** for `australia` | Copernicus — attribution required |
 | Natural Earth | global | fetched by Planetiler `--download` | public domain |
 
@@ -216,14 +217,20 @@ Snowy Mountains and a radius around Manilla, NSW. It's no longer built.
 
 ```mermaid
 flowchart LR
-    A["australia.osm.pbf<br/>~900 MB · every road, river, building"] -->|"Planetiler<br/>tens of minutes"| B["squiggly.v1.base.pmtiles<br/>z0–14 · 16 layers · ~1.3 GB"]
-    ND["Natural Earth, lake centrelines<br/>downloaded on first run"] --> B
+    A["planet.osm.pbf<br/>~96 GB · every road, river, building on Earth"] -->|"Planetiler, natively<br/>about 4 h"| B["squiggly.v1.base-global.pmtiles<br/>z0–14 · 16 layers · 85 GB"]
+    ND["Natural Earth, water polygons,<br/>lake centrelines"] --> B
+    T["australia.osm.pbf<br/>~900 MB"] -->|"Planetiler in Docker, --test<br/>about 2 min"| BT["squiggly.v1.base-test.pmtiles<br/>clipped to the test regions"]
 ```
+
+The base map is one archive for the whole world, `squiggly.v1.base-global`,
+built from the OpenStreetMap planet. The Australia extract is now only the test
+build's input. `squiggly.v1.base`, the older Australia-only archive, is no
+longer built; it stays in the bucket for clients that still read it.
 
 **What happens, step by step:**
 
-1. **Read the extract.** Planetiler reads every OSM feature in Australia: roads,
-   rivers, coastlines, place names, buildings.
+1. **Read the input.** Planetiler reads every OSM feature: roads, rivers,
+   coastlines, place names, buildings.
 2. **Sort features into layers.** Each feature goes into one of 16 layers of the
    [OpenMapTiles](https://openmaptiles.org/schema/) schema, such as
    `transportation`, `water` or `place`.
@@ -252,6 +259,47 @@ builds in about 2 minutes, most of it reading the whole extract.
 > directory of its own.
 
 Output: z0–14, 16 layers, attribution baked into the archive metadata.
+
+### The planet build
+
+`./scripts/generate-osm-tiles.sh` without `--test` builds the world. Measured on
+2026-11-25, on the development Mac (M1 Max, 10 cores, 64 GB):
+
+| Step | Time | Notes |
+|---|---|---|
+| Download | 1 h 13 min | 95.9 GB from the AWS open-data copy, 10 parallel 1 GB chunks |
+| Read: node pass | 8 min | |
+| Read: ways and relations | 1 h 33 min | |
+| Sort | 7 min | |
+| Write tiles | 2 h 16 min | |
+| **Build total** | **4 h 07 min** | 85.1 GB out: 276 million tiles, 45.8 million unique |
+
+Free disk fell from 395 GB to 171 GB during the build, a peak of about 224 GB.
+Planetiler's own estimate was 431–479 GB, about twice that, so its warnings
+aren't a useful gate.
+
+How it runs, and why:
+- **Natively, not in Docker.** The read phase needs a 28 GB heap, and Docker
+  Desktop's VM has 8 GB. The script runs a pinned Planetiler release (0.10.2) on
+  the host's Java 25 with `-Xmx32g`, leaving the rest of the RAM for the
+  memory-mapped node cache. The jar is fetched to `datasets/sources/planetiler/`
+  on first use and checked against the release's SHA-256; a mismatch stops the
+  script. The test build stays in Docker.
+- **Compressed temp files** (`--compress_temp`), to save disk.
+- **A resource check first:** Java 25 or later, and 250 GB free, plus 100 GB if
+  the planet still has to be downloaded.
+- **A watchdog** stops the build if free disk drops under 20 GB.
+- **Staged, named, then installed.** Planetiler writes to
+  `datasets/tmp/base-global/`. `pmtiles edit` then sets the metadata name to
+  `squiggly.v1.base-global`, since Planetiler always writes "OpenMapTiles"; that
+  rewrite needs the archive's size again in free disk, briefly. Only then does
+  the archive move into `tiles/`, so a failed build never replaces a working one.
+- **The planet is reused** if `datasets/sources/planet.osm.pbf` exists. Delete it
+  for fresh data.
+
+A rented machine (16–64 vCPUs, 128 GB, 1 TB NVMe) would build it in 1–2 hours.
+It stays the fallback if the planet, which grows about 10% a year, outgrows this
+Mac. The resource check is what will say so.
 
 ---
 
@@ -714,7 +762,7 @@ MD5 ETags.
 
 | Pipeline | Rough cost | Trigger |
 |---|---|---|
-| OSM base | tens of minutes | New Geofabrik extract, schema change |
+| OSM base | about 5.5 h on the development Mac: 1 h 13 min to download the planet, 4 h 07 min to build | Every few months for fresher data, or a schema change |
 | Contours | hours (868 tiles × 2 GDAL passes) | New DEM, interval or zoom change |
 | Terrain | about 6 h to the MBTiles, plus hours to convert until the index fix lands | New DEM, zoom change |
 
