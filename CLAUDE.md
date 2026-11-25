@@ -133,7 +133,7 @@ Martin auto-serves any `.pmtiles` or `.mbtiles` file in `tiles/`. The filename (
 **Regions (`regions.yaml`)** say where the map has detail: each is a named set of whole-degree rectangles with its own terrain and contour archives, plus two small test regions for the sandbox. Every pipeline, upload, the worker allowlist and the styles work from it, and production has served the per-region `australia` archives and the generated style since 2026-11-25 (OpenSpec change `regional-terrain`); see `docs/REGIONS.md`. New scripting is TypeScript run with plain `node`, in `scripts/lib/`.
 
 **Tile sources:**
-- `squiggly.v1.base` — OSM base map vector tiles (OpenMapTiles schema)
+- `squiggly.v1.base-global` — OSM base map of the whole world, built from the planet (OpenMapTiles schema). `squiggly.v1.base` is the older Australia-only one, still served while clients move off it
 - `squiggly.v1.contours.<region>` — vector contour lines per region (20m interval, `elevation` attribute). `squiggly.v1.contours` is the single pre-regions archive, still served while clients move off it
 - `squiggly.v1.terrain.<region>` — RGB-encoded DEM per region (terrarium encoding, for hillshade), e.g. `squiggly.v1.terrain.test-bright`. `squiggly.v1.terrain` is the single pre-regions archive, still served while clients move off it
 

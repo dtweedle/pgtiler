@@ -104,10 +104,10 @@ describe("the test set's squiggly-outdoor", () => {
 describe("the production set", () => {
   const host = "https://maps.tweed.nz";
 
-  it("points squiggly-outdoor's sources at the host's base and australia archives", () => {
+  it("points squiggly-outdoor's sources at the host's global base and australia archives", () => {
     const style = generate("production", host);
     assert.deepEqual(sourceUrls(style, "vector"), [
-      `${host}/squiggly.v1.base.json`,
+      `${host}/squiggly.v1.base-global.json`,
       `${host}/squiggly.v1.contours.australia.json`,
     ]);
     assert.deepEqual(sourceUrls(style, "raster-dem"), [`${host}/squiggly.v1.terrain.australia.json`]);

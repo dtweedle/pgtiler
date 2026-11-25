@@ -66,8 +66,10 @@ regions:
 
 # Archives the worker keeps serving while clients move off them. Users' maps
 # request these names today, on both hosts, so the generated allowlist must keep
-# them until nothing does. Then remove them, redeploy both workers and delete the
-# objects (regional-terrain's migration step 4).
+# them until nothing does. squiggly.v1.base is the Australia-only base map, which
+# squiggly.v1.base-global replaced in the published style. The user removes these
+# once the clients that read them have moved; then redeploy and delete the objects.
 still_served:
+  - squiggly.v1.base
   - squiggly.v1.terrain
   - squiggly.v1.contours

@@ -4,13 +4,13 @@ Groups 1–3 change only the repo and local files. Group 4 uploads to the produc
 
 ## 1. Name the global archive in the tooling
 
-- [ ] 1.1 In `scripts/lib/regions.ts`, add `squiggly.v1.base-global`:
+- [x] 1.1 In `scripts/lib/regions.ts`, add `squiggly.v1.base-global`:
   - the production upload (`publishedArchives`) sends it instead of `squiggly.v1.base`;
   - the allowlist names it alongside `squiggly.v1.base-test`.
 
   Add `squiggly.v1.base` to `regions.yaml`'s `still_served`. Verify with `npm --prefix scripts test`, the updated cases showing `archives production` lists `squiggly.v1.base-global` and the allowlist keeps `squiggly.v1.base`.
-- [ ] 1.2 In `scripts/lib/styles.ts`, make the production set's base source `squiggly.v1.base-global`; dev and test keep `squiggly.v1.base-test`. Verify with `npm --prefix scripts test` (the production sources case), and MapLibre's style validator on the generated production style.
-- [ ] 1.3 Update the docs:
+- [x] 1.2 In `scripts/lib/styles.ts`, make the production set's base source `squiggly.v1.base-global`; dev and test keep `squiggly.v1.base-test`. Verify with `npm --prefix scripts test` (the production sources case), and MapLibre's style validator on the generated production style.
+- [x] 1.3 Update the docs:
   - `docs/REGIONS.md`: the archives, and `still_served`;
   - `docs/SERVING.md`: how a style consumes the base map;
   - `scripts/SCRIPTS.md`;

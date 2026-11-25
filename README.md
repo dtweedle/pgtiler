@@ -54,13 +54,16 @@ with the published style and its "no map here" mask. The workflow is in
 
 | Archive | Contents | Martin source / worker archive |
 |---|---|---|
-| `tiles/squiggly.v1.base.pmtiles` | OSM vector tiles (OpenMapTiles schema), z0–14 | `squiggly.v1.base` |
-| `tiles/squiggly.v1.contours.pmtiles` | 20 m contour lines, `elevation` attribute, z8–14 | `squiggly.v1.contours` |
-| `tiles/squiggly.v1.terrain.pmtiles` | Terrarium-encoded DEM for hillshade + 3D, z0–12 | `squiggly.v1.terrain` |
+| `tiles/squiggly.v1.base-global.pmtiles` | OSM vector tiles of the whole world (OpenMapTiles schema), z0–14 | `squiggly.v1.base-global` |
+| `tiles/squiggly.v1.terrain.<region>.pmtiles` | Terrarium-encoded DEM for hillshade, one per region in `regions.yaml`, z0–12 | e.g. `squiggly.v1.terrain.australia` |
+| `tiles/squiggly.v1.contours.<region>.pmtiles` | 20 m contour lines, `elevation` attribute, one per region, z8–14 | e.g. `squiggly.v1.contours.australia` |
 
 The filename minus `.pmtiles` is the source ID both locally and in production.
-`v1` is a schema version, bumped by hand when styles would break. `--test`
-variants are suffixed `-test`. How each is built: [docs/GENERATION.md](docs/GENERATION.md).
+`v1` is a schema version, bumped by hand when styles would break. Test builds are
+the test regions' own archives plus `squiggly.v1.base-test`. The pre-regions
+`squiggly.v1.base` (Australia only), `squiggly.v1.terrain` and
+`squiggly.v1.contours` are still served while clients move off them. How each is
+built: [docs/GENERATION.md](docs/GENERATION.md).
 
 ## Project structure
 
@@ -80,7 +83,7 @@ pgtiler/
 ├── docker/
 │   └── tippecanoe.Dockerfile            # Custom tippecanoe build
 ├── tiles/                               # Final tile archives served by Martin — gitignored
-│   ├── squiggly.v1.base.pmtiles         # OSM base map vector tiles
+│   ├── squiggly.v1.base-global.pmtiles  # OSM base map of the whole world
 │   ├── squiggly.v1.contours.<region>.pmtiles # Vector contour lines per region
 │   └── squiggly.v1.terrain.<region>.pmtiles  # RGB-encoded terrain per region (hillshade)
 ├── build/                               # Generated style sets (generate-styles.ts) — gitignored

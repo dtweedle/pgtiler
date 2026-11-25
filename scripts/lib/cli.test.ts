@@ -50,7 +50,7 @@ describe("regions.ts", () => {
 
   it("archives prints what an environment's upload sends", () => {
     assert.deepEqual(regions(["archives", "production"]).lines, [
-      "squiggly.v1.base",
+      "squiggly.v1.base-global",
       "squiggly.v1.terrain.australia",
       "squiggly.v1.contours.australia",
     ]);
@@ -59,6 +59,8 @@ describe("regions.ts", () => {
 
   it("allowlist keeps the still-served names", () => {
     const lines = regions(["allowlist"]).lines;
+    assert.ok(lines.includes("squiggly.v1.base-global"));
+    assert.ok(lines.includes("squiggly.v1.base"));
     assert.ok(lines.includes("squiggly.v1.terrain"));
     assert.ok(lines.includes("squiggly.v1.contours"));
     assert.ok(lines.includes("squiggly.v1.terrain.test-bright"));

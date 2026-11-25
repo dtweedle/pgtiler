@@ -20,8 +20,8 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { coverage } from "./coverage.ts";
 import {
-  BASE_ARCHIVE,
   type Config,
+  GLOBAL_BASE_ARCHIVE,
   REPO_ROOT,
   type Region,
   TEST_BASE_ARCHIVE,
@@ -73,7 +73,8 @@ export function regionsForSet(config: Config, set: StyleSet): Region[] {
   return config.regions.filter((r) => r.test === (set !== "production"));
 }
 
-export const baseArchiveForSet = (set: StyleSet): string => (set === "production" ? BASE_ARCHIVE : TEST_BASE_ARCHIVE);
+/** Production's base map is the global archive; dev and the sandbox use the test one. */
+export const baseArchiveForSet = (set: StyleSet): string => (set === "production" ? GLOBAL_BASE_ARCHIVE : TEST_BASE_ARCHIVE);
 
 /** The archive a template source reads, from its TileJSON URL: …/squiggly.v1.terrain.json → squiggly.v1.terrain. */
 function archiveOf(sourceId: string, source: StyleSource): string {
@@ -86,7 +87,9 @@ function archiveOf(sourceId: string, source: StyleSource): string {
 
 type Role = "base" | "terrain" | "contours";
 const ROLES: Record<string, Role> = {
-  [BASE_ARCHIVE]: "base",
+  // The templates name the base map by its original archive; the generator
+  // swaps in the set's own base archive.
+  "squiggly.v1.base": "base",
   "squiggly.v1.terrain": "terrain",
   "squiggly.v1.contours": "contours",
 };

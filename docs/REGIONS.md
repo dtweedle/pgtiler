@@ -134,12 +134,14 @@ box, 146–149°E, 38–36°S, so test terrain always has a base map beneath it.
 ## Old archive names: `still_served`
 
 Before regions, terrain and contours were single archives, `squiggly.v1.terrain`
-and `squiggly.v1.contours`. Users' maps request those names today. `still_served`
-lists archives the worker keeps allowing while clients move to the per-region
-names, so the first deploy with a generated allowlist can't take users' tiles away.
+and `squiggly.v1.contours`, and the base map was the Australia-only
+`squiggly.v1.base`; the published style now reads `squiggly.v1.base-global`.
+Users' maps request the old names today. `still_served` lists archives the worker
+keeps allowing while clients move to the new names, so a deploy with a generated
+allowlist can't take users' tiles away.
 
-Once nothing requests them, remove them from `still_served`, redeploy both workers
-and delete the objects.
+Retiring them is the user's call, once the clients that read them have moved:
+then remove them from `still_served`, redeploy and delete the objects.
 
 ## The coverage file and the mask
 
@@ -204,7 +206,7 @@ place they're served from:
 
 | Set | Regions | Base map | Host | Used by |
 |---|---|---|---|---|
-| `production` | every non-test region | `squiggly.v1.base` | `--host`, `PRODUCTION_URL` | `upload-style.sh production` |
+| `production` | every non-test region | `squiggly.v1.base-global` | `--host`, `PRODUCTION_URL` | `upload-style.sh production` |
 | `dev` | the test regions | `squiggly.v1.base-test` | `--host`, `DEV_URL` | `upload-style.sh dev` |
 | `test` | the test regions | `squiggly.v1.base-test` | `http://localhost:8787` | the sandbox |
 

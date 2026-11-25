@@ -73,7 +73,9 @@ export class SelectionError extends Error {
 
 export const REPO_ROOT = resolve(import.meta.dirname, "../..");
 
-export const BASE_ARCHIVE = "squiggly.v1.base";
+/** The global base map, built from the OSM planet. What production publishes. */
+export const GLOBAL_BASE_ARCHIVE = "squiggly.v1.base-global";
+/** The test base map: the Australia extract clipped to the test regions. */
 export const TEST_BASE_ARCHIVE = "squiggly.v1.base-test";
 
 export const terrainArchive = (id: string): string => `squiggly.v1.terrain.${id}`;
@@ -353,19 +355,21 @@ export function regionArchives(region: Region): string[] {
 
 /**
  * What an environment's upload sends: the test base map and the test regions'
- * archives for dev, the base map and every other region's for production.
+ * archives for dev, the global base map and every other region's for production.
+ * The Australia-only `squiggly.v1.base` is no longer uploaded; it stays served
+ * from the bucket through `still_served`.
  */
 export function publishedArchives(config: Config, environment: "dev" | "production"): string[] {
   const test = environment === "dev";
   const regions = config.regions.filter((r) => r.test === test);
-  return [test ? TEST_BASE_ARCHIVE : BASE_ARCHIVE, ...regions.flatMap(regionArchives)];
+  return [test ? TEST_BASE_ARCHIVE : GLOBAL_BASE_ARCHIVE, ...regions.flatMap(regionArchives)];
 }
 
 /** Every archive the worker may serve, in either environment. */
 export function allowlist(config: Config): string[] {
   return [
     ...new Set([
-      BASE_ARCHIVE,
+      GLOBAL_BASE_ARCHIVE,
       TEST_BASE_ARCHIVE,
       ...config.regions.flatMap(regionArchives),
       ...config.stillServed,

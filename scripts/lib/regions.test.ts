@@ -52,7 +52,7 @@ describe("regions.yaml", () => {
   });
 
   it("keeps the old archive names served", () => {
-    assert.deepEqual(config.stillServed, ["squiggly.v1.terrain", "squiggly.v1.contours"]);
+    assert.deepEqual(config.stillServed, ["squiggly.v1.base", "squiggly.v1.terrain", "squiggly.v1.contours"]);
   });
 
   it("covers exactly three DEM tiles with the test regions", () => {
@@ -219,7 +219,7 @@ describe("archives", () => {
       "squiggly.v1.contours.test-kosciuszko",
     ]);
     assert.deepEqual(publishedArchives(config, "production"), [
-      "squiggly.v1.base",
+      "squiggly.v1.base-global",
       "squiggly.v1.terrain.australia",
       "squiggly.v1.contours.australia",
     ]);
@@ -227,7 +227,7 @@ describe("archives", () => {
 
   it("allows every region's archives, both base maps and the still-served names", () => {
     assert.deepEqual(allowlist(config), [
-      "squiggly.v1.base",
+      "squiggly.v1.base-global",
       "squiggly.v1.base-test",
       "squiggly.v1.terrain.australia",
       "squiggly.v1.contours.australia",
@@ -235,6 +235,7 @@ describe("archives", () => {
       "squiggly.v1.contours.test-bright",
       "squiggly.v1.terrain.test-kosciuszko",
       "squiggly.v1.contours.test-kosciuszko",
+      "squiggly.v1.base",
       "squiggly.v1.terrain",
       "squiggly.v1.contours",
     ]);
