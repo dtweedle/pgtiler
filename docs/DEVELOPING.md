@@ -101,7 +101,7 @@ download. On a new machine, fetch just those; it builds the test VRTs too:
 ```bash
 ./scripts/build-vrts.sh --test              # the test regions' VRTs (seconds)
 ./scripts/generate-terrain-tiles.sh --test  # both test regions, about a minute
-./scripts/generate-contours.sh --test       # about 10 minutes, mostly tippecanoe
+./scripts/generate-contours.sh --test       # 1–2 minutes
 ./scripts/generate-osm-tiles.sh --test      # about 2 minutes — reads the full .pbf, clips to the test regions
 docker compose restart martin               # pick up the new archives
 ```
@@ -263,8 +263,8 @@ What it does:
 1. **Builds whichever of the five test archives is missing:** both test regions'
    terrain and contours, and `squiggly.v1.base-test`. It fetches only the test
    regions' three DEM tiles if the full DEM isn't downloaded, and the Australia
-   extract if the base map needs it. From scratch that's about 15 minutes, mostly
-   contours.
+   extract if the base map needs it. From scratch that's about 5 minutes:
+   terrain 71 s, contours 91 s, the base map 2 minutes (measured 2026-11-25).
 2. **Generates the test style set** (`build/test/`: the styles, coverage file and
    sprite, on `http://localhost:8787`) every start.
 3. **Resets the local worker's R2 emulation and loads both into it,** then checks
@@ -276,8 +276,8 @@ What it does:
 Then pick **Stylesheets → Squiggly Outdoor**: the generated style, with both
 regions' hillshade and contours showing through two holes in the "no map here"
 mask. Compare it with the
-[[openspec/changes/archive/2026-11-25-spike-region-assumptions/inspection/index|spike's inspection report]],
-view by view. The `(worker)` options in the sidebar show each archive on its own.
+[[openspec/changes/regional-terrain/inspection/index|test regions' inspection report]],
+view by view; each view says what a correct render looks like. The `(worker)` options in the sidebar show each archive on its own.
 
 > [!note] What the sandbox can't show
 > Local objects get single-part MD5 ETags and there's no edge cache, so multipart

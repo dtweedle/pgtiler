@@ -176,7 +176,7 @@ Groups 1–9 change only local files, the local sandbox and the repo. Group 10 t
   - the first load makes no request to a third-party base-map host;
   - the five archives appear under Maps, Contours, Hillshade and Terrain.
 - [x] 8.3 Move `worker/src/services/tile-service.test.ts` from `squiggly.v1.terrain-test` to `squiggly.v1.terrain.test-bright`, and check its hard-coded Bright tile still exists in the new archive. Verify `npm --prefix worker test` and `npm --prefix worker run typecheck` pass.
-- [ ] 8.4 Delete the old single-tile test outputs:
+- [x] 8.4 Delete the old single-tile test outputs:
   - `tiles/squiggly.v1.terrain-test.pmtiles` and `tiles/squiggly.v1.contours-test.pmtiles`;
   - `datasets/tmp/*-test*`;
   - `datasets/tmp/contours-test/`;
@@ -192,7 +192,7 @@ Groups 1–9 change only local files, the local sandbox and the repo. Group 10 t
 
 ## 9. End-to-end check against the spike's inspection report
 
-- [ ] 9.1 Run the sandbox from scratch: delete the test archives and `build/`, then run `./scripts/sandbox.sh --rebuild` and pick Squiggly Outdoor. Capture the spike report's views over the real test regions:
+- [x] 9.1 Run the sandbox from scratch: delete the test archives and `build/`, then run `./scripts/sandbox.sh --rebuild` and pick Squiggly Outdoor. Capture the spike report's views over the real test regions:
   - two holes at z7;
   - the edge and labels at z9;
   - the fade at z3, z4.5 and z5;
@@ -201,7 +201,7 @@ Groups 1–9 change only local files, the local sandbox and the repo. Group 10 t
   - the neighbours at z6.
 
   Compare each with its reference in `openspec/changes/archive/2026-11-25-spike-region-assumptions/inspection/`. Verify each view matches its "correct" description. Differences the report predicts (the test base map's edge, no hillshade under the mask west of 146°E, the seamless pattern) are noted; anything else is fixed or raised with the user.
-- [ ] 9.2 Save those views as this change's own inspection report, `openspec/changes/regional-terrain/inspection/index.md`, in the spike report's format: centre, zoom, what it shows, what correct looks like. That makes the real test regions the reference for later region changes. Verify every image shows in Obsidian and the images total under 5 MB.
+- [x] 9.2 Save those views as this change's own inspection report, `openspec/changes/regional-terrain/inspection/index.md`, in the spike report's format: centre, zoom, what it shows, what correct looks like. That makes the real test regions the reference for later region changes. Verify every image shows in Obsidian and the images total under 5 MB.
 
 ## 10. Release (each task needs the user's go-ahead)
 
