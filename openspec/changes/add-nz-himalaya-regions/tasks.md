@@ -19,8 +19,23 @@ Starts once `global-basemap` is live. Groups 1–4 are local; group 5 touches pr
 
 ## 3. Build and check
 
-- [ ] 3.1 Download the DEM tiles with `./scripts/download-copernicus-dem.sh --region new-zealand` and `--region himalaya-karakoram`, which also builds their VRTs. Verify both VRTs exist and record how many tiles each has on disk.
-- [ ] 3.2 Build terrain with `./scripts/generate-terrain-tiles.sh --region new-zealand` and `--region himalaya-karakoram`, then run `node scripts/check-terrain.ts --region <id> --sample 40` on each. Verify the bounds are each region's box. Record the times, sizes and spot heights; investigate any summit more than 100 m out before going on (design decision 2).
+- [x] 3.1 Download the DEM tiles with `./scripts/download-copernicus-dem.sh --region new-zealand` and `--region himalaya-karakoram`, which also builds their VRTs. Verify both VRTs exist and record how many tiles each has on disk.
+
+  Done 2026-11-26, with `REGIONS_FILE` pointing at a copy of `regions.yaml` holding the new regions (`regions.yaml` itself changes in 1.1, after `global-basemap`'s release). New Zealand: 2 min, 65 of its 182 cells have a DEM tile (the rest is sea). Himalaya–Karakoram: 5 min, all 93. Both VRTs list those tiles.
+- [x] 3.2 Build terrain with `./scripts/generate-terrain-tiles.sh --region new-zealand` and `--region himalaya-karakoram`, then run `node scripts/check-terrain.ts --region <id> --sample 40` on each. Verify the bounds are each region's box. Record the times, sizes and spot heights; investigate any summit more than 100 m out before going on (design decision 2).
+
+  Done 2026-11-26, the same way. Bounds are each region's box on the DEM's half-pixel grid: 165.999861,-47.999861 to 178.999861,-33.999861, and 72.999861,26.000139 to 95.999861,37.000139. Both z0–12.
+
+  | Region | Terrain build | Archive | z12 tiles |
+  |---|---|---|---|
+  | new-zealand | 53 min | 3.0 GB | 31,886 |
+  | himalaya-karakoram | 71 min | 8.7 GB | 38,924 |
+
+  Spot heights at z12: Aoraki 3657 m (3724), Ruapehu 2771 (2797), Taranaki 2489 (2518), Tasman Sea 0; K2 8570 (8611), Nanga Parbat 8101 (8126), Nanda Devi 7803 (7816), Kangchenjunga 8563 (8586). Two are more than 100 m out, and in both the source DEM is the cause, not the build:
+  - **Everest 8736 m (8849).** The Copernicus tile's highest cell within 0.01° of the summit is 8738 m.
+  - **Namcha Barwa 7352 m (7782).** Its whole Copernicus tile, N29 E095, peaks at 7355 m.
+
+  The 40-tile spike scans found no jumps over 150 m.
 - [ ] 3.3 Build contours with `./scripts/generate-contours.sh --region new-zealand` and `--region himalaya-karakoram`. Verify `pmtiles show` gives each archive's name and attribution. Record the times and archive sizes, and the sizes of the z8, z10, z12 and z14 tiles at Bir and Everest.
 
 ## 4. Inspect locally
