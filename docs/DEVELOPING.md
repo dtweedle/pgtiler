@@ -276,7 +276,7 @@ What it does:
 Then pick **Stylesheets → Squiggly Outdoor**: the generated style, with both
 regions' hillshade and contours showing through two holes in the "no map here"
 mask. Compare it with the
-[[openspec/changes/regional-terrain/inspection/index|test regions' inspection report]],
+[[openspec/changes/archive/2026-11-25-regional-terrain/inspection/index|test regions' inspection report]],
 view by view; each view says what a correct render looks like. The `(worker)` options in the sidebar show each archive on its own.
 
 > [!note] What the sandbox can't show

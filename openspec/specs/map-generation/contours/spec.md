@@ -6,14 +6,6 @@ Produces the contour archive: elevation lines traced from the DEM and packaged a
 
 ## Requirements
 
-### Requirement: Contours are traced from every local DEM tile
-The system SHALL generate contour lines from every GeoTIFF in `datasets/sources/copernicus-dem/` and package them as `tiles/squiggly.v1.contours.pmtiles`. Its extent is whatever DEM tiles are on disk; it reads no VRT.
-
-#### Scenario: Full build
-- **GIVEN** the DEM tiles are downloaded
-- **WHEN** the operator runs `./scripts/generate-contours.sh`
-- **THEN** `tiles/squiggly.v1.contours.pmtiles` is written covering every downloaded DEM tile
-
 ### Requirement: Contours are 20 m lines carrying their elevation
 The archive SHALL hold one line per 20 m multiple of elevation, in a vector layer named `contours`, each feature with an `elevation` attribute in metres and a numeric `ID`. There is no major/minor flag; index lines are picked out in the style by elevation.
 
@@ -43,22 +35,15 @@ Each DEM tile SHALL be resampled with a smoothing spline at its native ~30 m res
 - **WHEN** contours are traced over a steep slope
 - **THEN** the lines are smooth curves, not stair-stepped along 30 m pixels
 
-### Requirement: All DEM tiles feed one contour pyramid
-Contours traced from every DEM tile SHALL be combined into a single tile pyramid in one archive, so the map shows one contour source. Each line remains a separate feature per DEM tile; lines are not merged across 1° boundaries.
-
-#### Scenario: Line crossing a tile boundary
-- **WHEN** a contour crosses the 147°E meridian between two DEM tiles
-- **THEN** both halves are in the same contour archive and drawn by the same layer
-
 ### Requirement: Contour archive carries Copernicus attribution
-The contour archive SHALL be named `contours` and carry the attribution `© Copernicus DEM`, which the Copernicus licence requires.
+Each contour archive SHALL be named `squiggly.v1.contours.<region>` and carry the attribution `© Copernicus DEM`, which the Copernicus licence requires.
 
 #### Scenario: Attribution in TileJSON
-- **WHEN** a client reads the contour archive's TileJSON
+- **WHEN** a client reads `squiggly.v1.contours.australia`'s TileJSON
 - **THEN** its attribution is `© Copernicus DEM`
 
 ### Requirement: Per-tile contour work resumes
-Contour generation SHALL skip any DEM tile whose traced output already exists, report a failed tile without stopping the others, and delete the intermediate smoothed rasters when the run completes. Cached output counts as done whatever parameters made it, so a parameter change needs `datasets/tmp/contours/` cleared first.
+Contour generation SHALL keep its traced output per DEM tile, shared by every region containing that tile. It SHALL skip any DEM tile whose traced output already exists, report a failed tile without stopping the others, and delete the intermediate smoothed rasters when the run completes. Cached output counts as done whatever parameters made it, so a parameter change needs the cache cleared first.
 
 #### Scenario: Interrupted run
 - **GIVEN** a previous run traced 600 tiles before stopping
@@ -69,6 +54,11 @@ Contour generation SHALL skip any DEM tile whose traced output already exists, r
 - **WHEN** smoothing or tracing fails for one DEM tile
 - **THEN** that tile is reported as failed and the remaining tiles are still processed
 
+#### Scenario: Tile shared by two regions
+- **GIVEN** a DEM tile lies inside two regions and was traced for the first
+- **WHEN** contours are generated for the second
+- **THEN** that tile is reported as cached, not traced again
+
 ### Requirement: Contour generation requires downloaded DEM tiles
 Contour generation SHALL fail with an error naming the DEM download script when no GeoTIFFs are present.
 
@@ -76,3 +66,18 @@ Contour generation SHALL fail with an error naming the DEM download script when 
 - **GIVEN** `datasets/sources/copernicus-dem/` is missing or empty
 - **WHEN** the operator runs `./scripts/generate-contours.sh`
 - **THEN** it exits non-zero, telling the operator to run `./scripts/download-copernicus-dem.sh` first
+
+### Requirement: Each region has its own contour archive
+For each selected region the system SHALL trace contours from the DEM tiles inside its rectangles and package them as `tiles/squiggly.v1.contours.<region>.pmtiles`. DEM tiles outside the region are not traced for it, even if they are on disk.
+
+#### Scenario: Test region
+- **GIVEN** the whole Australian DEM is on disk
+- **WHEN** the operator runs `./scripts/generate-contours.sh --region test-kosciuszko`
+- **THEN** only S37/E148 is traced and `tiles/squiggly.v1.contours.test-kosciuszko.pmtiles` is written
+
+### Requirement: A region's DEM tiles feed one contour pyramid
+Contours traced from all of a region's DEM tiles SHALL be combined into a single tile pyramid in that region's archive. Each line remains a separate feature per DEM tile; lines are not merged across 1° boundaries.
+
+#### Scenario: Line crossing a tile boundary inside a region
+- **WHEN** a contour crosses 37°S between `test-bright`'s two DEM tiles
+- **THEN** both halves are in `squiggly.v1.contours.test-bright` and drawn by the same layer

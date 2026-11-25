@@ -8,7 +8,7 @@ rollback. To put it back:
 
 ```bash
 source .env
-rclone copyto openspec/changes/regional-terrain/rollback/squiggly-outdoor.json \
+rclone copyto openspec/changes/archive/2026-11-25-regional-terrain/rollback/squiggly-outdoor.json \
   "$R2_REMOTE:$R2_BUCKET_PRODUCTION/styles/squiggly-outdoor.json" \
   --s3-no-check-bucket --header-upload "Content-Type: application/json"
 ```

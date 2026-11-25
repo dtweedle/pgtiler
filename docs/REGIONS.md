@@ -36,7 +36,7 @@ updated: 2026-11-25
 > - **dev.tweed.nz** is unchanged until the dev switch.
 >
 > The previous style is kept in
-> `openspec/changes/regional-terrain/rollback/` with the command to restore it.
+> `openspec/changes/archive/2026-11-25-regional-terrain/rollback/` with the command to restore it.
 
 ---
 
@@ -56,7 +56,7 @@ third-party base map to fall back on: where our base map has no tiles, nothing i
 drawn.
 
 The full reasoning, including the options rejected, is in
-[[openspec/changes/regional-terrain/design|regional-terrain's design]].
+[[openspec/changes/archive/2026-11-25-regional-terrain/design|regional-terrain's design]].
 
 ## What a region is
 
