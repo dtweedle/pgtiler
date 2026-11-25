@@ -8,6 +8,7 @@ This directory holds the raw data sources used to build tiles for the tiling ser
 
 - `sources/` — raw downloads (`.osm.pbf`, `.tif`) and the VRTs built from them
 - `tmp/` — intermediate build artifacts (GeoTIFF, GeoJSON, MBTiles) and temp files
+- `tmp/planetiler/` — Planetiler's temp directory. Planetiler empties it, so it's kept apart from everything else in `tmp/`
 
 ## Current data sources
 

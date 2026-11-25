@@ -239,8 +239,17 @@ styles work against these tiles, and why `styles/` can be edited in Maputnik.
 `--download` fetches the auxiliary datasets Planetiler needs (Natural Earth for
 low-zoom land polygons, lake centrelines) on first run.
 
-Test mode passes `--bounds` to clip to the Bright tile rather than using a
-separate input file.
+Test mode passes `--bounds` to clip to the [[REGIONS#The test regions|test regions']]
+combined box, 146–149°E, 38–36°S, rather than using a separate input file. It
+builds in about 2 minutes, most of it reading the whole extract.
+
+> [!danger] Planetiler empties its temp directory
+> Its temp directory is `datasets/tmp/planetiler/`, mounted at `/data/tmp`. Until
+> 2026-11-25 the compose file mounted all of `datasets/tmp/` there, so every OSM
+> build deleted every other intermediate: the terrain build's merged GeoTIFF and
+> MBTiles, the contour cache, the rollback copy in `datasets/tmp/previous/`, logs.
+> A `--test` build on 2026-11-25 did exactly that. Keep Planetiler's mount to a
+> directory of its own.
 
 Output: z0–14, 16 layers, attribution baked into the archive metadata.
 
@@ -735,6 +744,9 @@ Collected from the walkthrough above, in rough order of how much they matter:
    out half empty.
 
 Fixed along the way:
+- Planetiler's temp mount was the whole of `datasets/tmp/`, which it empties, so
+  every OSM build deleted the other pipelines' intermediates. It has its own
+  directory since 2026-11-25; see [[#Pipeline 1 — OSM base map]].
 - `australia-dem.vrt` was built but read by nothing. No longer built
   (2026-11-25), now that there's one VRT per region.
 - The contour script advertised an `is_major` attribute it never generated.

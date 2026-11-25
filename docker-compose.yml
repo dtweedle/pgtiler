@@ -16,7 +16,9 @@ services:
     volumes:
       - ./datasets/sources:/data/sources
       - ./tiles:/data/output
-      - ./datasets/tmp:/data/tmp
+      # Planetiler empties its temp directory, so it gets one of its own. Mounting
+      # all of datasets/tmp here deleted every other intermediate on 2026-11-25.
+      - ./datasets/tmp/planetiler:/data/tmp
     profiles:
       - generate
 
