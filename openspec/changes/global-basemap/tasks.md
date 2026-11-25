@@ -46,7 +46,7 @@ Groups 1–3 change only the repo and local files. Group 4 uploads to the produc
 
 ## 4. Upload
 
-- [ ] 4.1 Run `./scripts/upload-tiles.sh production --dry-run`, then for real. Verify:
+- [x] 4.1 Run `./scripts/upload-tiles.sh production --dry-run`, then for real. Verify:
   - only `squiggly.v1.base-global` is sent (about 85 GB, about 1,300 parts of 64 MB);
   - the bucket's other objects and their version codes are unchanged;
   - maps.tweed.nz doesn't serve it yet.
