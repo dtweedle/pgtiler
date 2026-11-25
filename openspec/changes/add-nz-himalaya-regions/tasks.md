@@ -4,18 +4,26 @@ Starts once `global-basemap` is live. Groups 1–4 are local; group 5 touches pr
 
 ## 1. The regions in config
 
-- [ ] 1.1 Add `new-zealand` and `himalaya-karakoram` to `regions.yaml`, with the rectangles, spot heights and sea point from design decisions 1 and 2, and a comment on each saying why it's shaped as it is. Verify:
+- [x] 1.1 Add `new-zealand` and `himalaya-karakoram` to `regions.yaml`, with the rectangles, spot heights and sea point from design decisions 1 and 2, and a comment on each saying why it's shaped as it is. Verify:
   - `node scripts/regions.ts check` lists both;
   - `tiles --region himalaya-karakoram` gives 93 tiles, and `box` gives 73 26 96 37;
   - `tiles --region new-zealand` gives 182.
-- [ ] 1.2 Update the script tests that assert the production region list, the production upload, the allowlist and the production coverage file, and add a case showing the Himalaya's six rectangles merge into one hole. Verify `npm --prefix scripts test` passes.
-- [ ] 1.3 Update `docs/REGIONS.md` with the new regions and why they're shaped as they are, and `CLAUDE.md`. Verify every wikilink resolves.
+
+  Done 2026-11-26, after `global-basemap`'s release, with all three checks as stated. Everest's and Namcha Barwa's entries carry a comment saying the check always flags them (3.2).
+- [x] 1.2 Update the script tests that assert the production region list, the production upload, the allowlist and the production coverage file, and add a case showing the Himalaya's six rectangles merge into one hole. Verify `npm --prefix scripts test` passes.
+
+  Done: the CLI, regions, coverage and styles tests list the new regions and archives, the CLI tests check 93 tiles, 182 cells and the Himalaya box, and a new coverage case checks the six rectangles make one 18-cornered hole. 102 tests pass.
+- [x] 1.3 Update `docs/REGIONS.md` with the new regions and why they're shaped as they are, and `CLAUDE.md`. Verify every wikilink resolves.
+
+  Done: REGIONS gains "The regions", with each region's rectangles and why, and a note on the two summits that always read low; its base-map callout no longer says regions wait for a global base map. GENERATION gains the terrain measurements (4.2 adds the contours) and the fade beside the contour parameters. Every wikilink resolves.
 
 ## 2. The contour fade in the style
 
-- [ ] 2.1 Change `contours-line`'s opacity in `styles/squiggly-outdoor.json` to design decision 3's expression: index lines from z9, minor lines from z11. Verify:
+- [x] 2.1 Change `contours-line`'s opacity in `styles/squiggly-outdoor.json` to design decision 3's expression: index lines from z9, minor lines from z11. Verify:
   - the generated production style passes MapLibre's style validator;
   - in the sandbox, at z10 over `test-bright` only index lines show, and at z12 both.
+
+  Done: the template and the generated production and test styles pass `gl-style-validate`. Headless renders of the sandbox at Mount Buffalo show only the 100 m lines at z10, the minor lines fading in at z11.5, and every line, labelled, at z12.
 
 ## 3. Build and check
 

@@ -12,7 +12,6 @@ rclone copyto openspec/changes/archive/2026-11-26-global-basemap/rollback/squigg
   --s3-no-check-bucket --header-upload "Content-Type: application/json"
 ```
 
-(`openspec/changes/global-basemap/rollback/` until the change is archived.)
 `squiggly.v1.base` stays served while it's in `regions.yaml`'s `still_served`, so the
 rollback style keeps working until the user retires that name.
 

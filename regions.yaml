@@ -37,6 +37,42 @@ regions:
       # No DEM tile here, so it must be the 0 m fill
       - { name: Tasman Sea, lat: -38.5, lon: 150.5 }
 
+  # New Zealand: both main islands and Stewart Island in one box; much of it is
+  # sea, encoded as 0 m. The Chathams (176°W) would need a rectangle across the
+  # antimeridian, which is untested, so they're left out.
+  - id: new-zealand
+    name: New Zealand
+    rectangles:
+      - [166, -48, 179, -34]
+    spot_heights:
+      - { name: Aoraki / Mount Cook, lat: -43.5950, lon: 170.1418, height: 3724 }
+      - { name: Mount Ruapehu, lat: -39.2817, lon: 175.5685, height: 2797 }
+      - { name: Mount Taranaki, lat: -39.2968, lon: 174.0634, height: 2518 }
+    sea_points:
+      - { name: Tasman Sea, lat: -40.0, lon: 168.0 }
+
+  # The main Himalaya-Karakoram range and the paragliding areas around Bir,
+  # not the ranges' full extent: one box around the arc would be 253 tiles and
+  # take in the Gangetic plain. 93 tiles in six rectangles (two overlap).
+  - id: himalaya-karakoram
+    name: Himalaya-Karakoram
+    rectangles:
+      - [73, 34, 78, 37]   # Karakoram: K2, Nanga Parbat, Hunza, Gilgit, Skardu, Leh
+      - [74, 31, 79, 34]   # western Himalaya: Bir, Dharamshala, Manali, Kashmir, Spiti
+      - [78, 29, 81, 32]   # Garhwal and Kumaon: Nanda Devi
+      - [80, 27, 89, 30]   # Nepal and Sikkim: Pokhara, Kathmandu, Everest
+      - [89, 26, 96, 30]   # Bhutan and Arunachal: Namcha Barwa
+      - [88, 26, 89, 27]   # Darjeeling (27.04°N) sits on the Nepal rectangle's southern edge
+    spot_heights:
+      - { name: K2, lat: 35.8825, lon: 76.5133, height: 8611 }
+      - { name: Nanga Parbat, lat: 35.2375, lon: 74.5892, height: 8126 }
+      - { name: Nanda Devi, lat: 30.3757, lon: 79.9707, height: 7816 }
+      # Copernicus itself is low at these two (its highest cells: 8738 m and
+      # 7355 m), so check-terrain flags them on every build; see docs/GENERATION.md.
+      - { name: Mount Everest, lat: 27.9881, lon: 86.9250, height: 8849 }
+      - { name: Kangchenjunga, lat: 27.7025, lon: 88.1475, height: 8586 }
+      - { name: Namcha Barwa, lat: 29.6308, lon: 95.0550, height: 7782 }
+
   # Test regions: three DEM tiles in all, built in minutes. Placed so the
   # sandbox shows what a single tile can't: a seam between two DEM tiles, and
   # two separate holes in the mask with a strip of mask between them.

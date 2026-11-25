@@ -17,7 +17,7 @@ related:
   - "[[GLOSSARY]]"
   - "[[scripts/SCRIPTS]]"
   - "[[TODO]]"
-updated: 2026-11-25
+updated: 2026-11-26
 ---
 
 # Generation
@@ -403,6 +403,13 @@ Output attributes are `elevation` (metres) and `ID` (a gdal_contour serial).
 > contours with a modulo expression instead:
 > `["==", ["%", ["get", "elevation"], 100], 0]`.
 
+The archives carry every 20 m line from z8, and the style decides what's drawn.
+Since `add-nz-himalaya-regions`, `contours-line` fades the 100 m index lines in
+from z9 to z10 and the minor lines from z11 to z12, so 5,000 m of Himalayan
+relief stays legible at low zoom without a coarser interval. If the low-zoom
+tiles prove too heavy to serve, minimum zooms per line at build time are the
+follow-up.
+
 ---
 
 ## Pipeline 3 — Terrain
@@ -726,6 +733,37 @@ reporting the same heights on the same points. How to run it is in
   inside the tolerance, since Copernicus is a surface model.
 - The Tasman Sea point at 0 m.
 - The largest jump between neighbouring pixels was 25 m.
+
+### Building New Zealand and the Himalaya–Karakoram
+
+The first regions added through `regions.yaml`, and the first outside Australia
+(OpenSpec change `add-nz-himalaya-regions`), built on 2026-11-26 on the
+development Mac with Docker's defaults. Times come from the log and the
+intermediates' timestamps.
+
+| | `new-zealand` | `himalaya-karakoram` |
+|---|---|---|
+| DEM download | 2 min; 65 of the box's 182 cells have a tile | 5 min; all 93 |
+| 1 · Merge | 1.5 min, `dem-clean.tif` 1.1 GB | 2.5 min, 3.2 GB |
+| 2–3 · Encode and label | 43 min, MBTiles 3.1 GB | 55 min, 8.8 GB |
+| 4 · Convert | 8 min | 14 min |
+| Terrain archive | 3.0 GB, 31,886 z12 tiles | 8.7 GB, 38,924 z12 tiles |
+
+Converting took minutes rather than the 6 hours of
+[[#The first full-Australia build|Australia's first build]].
+
+`check-terrain.ts --sample 40` found no spikes over 150 m in either region, and
+these heights at z12, expected in brackets:
+- **New Zealand:** Aoraki 3657 m (3724), Ruapehu 2771 m (2797), Taranaki
+  2489 m (2518); the Tasman Sea point at 0 m.
+- **Himalaya–Karakoram:** K2 8570 m (8611), Nanga Parbat 8101 m (8126), Nanda
+  Devi 7803 m (7816), Kangchenjunga 8563 m (8586).
+- **Out of tolerance, because of the source:**
+  - Everest 8736 m (8849). Copernicus's highest cell within 0.01° of the summit is 8738 m.
+  - Namcha Barwa 7352 m (7782). Its whole Copernicus tile, N29 E095, peaks at 7355 m.
+
+  Copernicus is filled from other sources where radar couldn't see, and the
+  highest peaks are where that happens. The check flags both on every build.
 
 ---
 

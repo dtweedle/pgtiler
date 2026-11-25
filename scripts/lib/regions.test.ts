@@ -180,12 +180,12 @@ describe("selection", () => {
   it("names the known ids for an unknown region", () => {
     assert.throws(
       () => selectRegions(config, { region: "nz" }),
-      /unknown region "nz"; the defined regions are: australia, test-bright, test-kosciuszko/,
+      /unknown region "nz"; the defined regions are: australia, new-zealand, himalaya-karakoram, test-bright, test-kosciuszko/,
     );
   });
 
   it("selects every non-test region by default", () => {
-    assert.deepEqual(selectRegions(config, {}).map((r) => r.id), ["australia"]);
+    assert.deepEqual(selectRegions(config, {}).map((r) => r.id), ["australia", "new-zealand", "himalaya-karakoram"]);
   });
 
   it("selects the test regions with --test", () => {
@@ -222,6 +222,10 @@ describe("archives", () => {
       "squiggly.v1.base-global",
       "squiggly.v1.terrain.australia",
       "squiggly.v1.contours.australia",
+      "squiggly.v1.terrain.new-zealand",
+      "squiggly.v1.contours.new-zealand",
+      "squiggly.v1.terrain.himalaya-karakoram",
+      "squiggly.v1.contours.himalaya-karakoram",
     ]);
   });
 
@@ -231,6 +235,10 @@ describe("archives", () => {
       "squiggly.v1.base-test",
       "squiggly.v1.terrain.australia",
       "squiggly.v1.contours.australia",
+      "squiggly.v1.terrain.new-zealand",
+      "squiggly.v1.contours.new-zealand",
+      "squiggly.v1.terrain.himalaya-karakoram",
+      "squiggly.v1.contours.himalaya-karakoram",
       "squiggly.v1.terrain.test-bright",
       "squiggly.v1.contours.test-bright",
       "squiggly.v1.terrain.test-kosciuszko",

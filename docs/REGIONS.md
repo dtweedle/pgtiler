@@ -34,6 +34,9 @@ updated: 2026-11-26
 > - **Old names:** `squiggly.v1.terrain` and `squiggly.v1.contours` are still
 >   served (`still_served`) for clients with their own styles.
 > - **dev.tweed.nz** is unchanged until the dev switch.
+> - **Being added:** `new-zealand` and `himalaya-karakoram` are in `regions.yaml`
+>   and built locally, but not yet uploaded or published (OpenSpec change
+>   `add-nz-himalaya-regions`). See [[#The regions]].
 >
 > The previous style is kept in
 > `openspec/changes/archive/2026-11-25-regional-terrain/rollback/` with the command to restore it.
@@ -65,8 +68,8 @@ The full reasoning, including the options rejected, is in
   1°×1° tiles, so terrain edges have 1° resolution whatever shape is chosen.
   Rectangles are easy to write and review, and trivial to test points against.
 - **Several rectangles, not one box.** Around the Himalaya–Karakoram arc a single
-  bounding box is 253 DEM tiles and takes in the Gangetic plain, against 92 for
-  five rectangles. A polygon would add nothing at 1° resolution.
+  bounding box is 253 DEM tiles and takes in the Gangetic plain, against 93 for
+  six rectangles. A polygon would add nothing at 1° resolution.
 - **Rectangles may overlap,** within a region and between regions. The mask
   merges them before cutting holes; overlapping holes would break it.
 - **Its own archives:** `squiggly.v1.terrain.<id>` and `squiggly.v1.contours.<id>`,
@@ -76,6 +79,43 @@ The full reasoning, including the options rejected, is in
   all the region's rectangles. Cells outside the rectangles, like open ocean, are
   0 m, which draws no hillshade. They cost about 0.68 of a data cell to encode;
   see [[GENERATION#What the 0 m fill looks like, and what it costs]].
+
+## The regions
+
+| Region | Rectangles | DEM tiles | Status |
+|---|---|---|---|
+| `australia` | one box, 112–154°E, 44–10°S | 1,428 cells | live since 2026-11-25 |
+| `new-zealand` | one box, 166–179°E, 48–34°S | 182 cells, 65 with data | built, not yet published |
+| `himalaya-karakoram` | six, 73–96°E, 26–37°N | 93 | built, not yet published |
+
+**`new-zealand`** is one box holding both main islands and Stewart Island. Most of
+it is sea, which encodes as 0 m like any ocean. The Chathams, at 176°W, are left
+out: they'd need a second rectangle across the antimeridian, which is untested.
+
+**`himalaya-karakoram`** follows the main range and the paragliding areas around
+Bir rather than the ranges' full extent. Missing some terrain at the edges is
+acceptable; showing terrain where there's no base map isn't, and one box around
+the arc would be 253 tiles taking in the Gangetic plain.
+
+| Rectangle | Covers |
+|---|---|
+| 73–78°E, 34–37°N | Karakoram: K2, Nanga Parbat, Hunza, Gilgit, Skardu, Leh |
+| 74–79°E, 31–34°N | western Himalaya: **Bir**, Dharamshala, Manali, Kashmir, Spiti |
+| 78–81°E, 29–32°N | Garhwal and Kumaon: Nanda Devi |
+| 80–89°E, 27–30°N | Nepal and Sikkim: Pokhara, Kathmandu, Everest |
+| 89–96°E, 26–30°N | Bhutan and Arunachal: Namcha Barwa |
+| 88–89°E, 26–27°N | Darjeeling (27.04°N), just below the Nepal rectangle's edge |
+
+The second and third rectangles share a cell, as do the third and fourth, so
+there are 93 tiles; the mask merges the six into one hole.
+
+> [!note] Two Himalayan summits always read low
+> Copernicus is a surface model filled from other sources where radar couldn't
+> see, and the highest peaks are where that happens. Everest decodes to 8736 m
+> (8849) and Namcha Barwa to 7352 m (7782), and Copernicus's own highest cells
+> there are 8738 m and 7355 m, so the build is faithful to its source. The terrain
+> check flags both on every build; they're expected, not failures. See
+> [[GENERATION#Building New Zealand and the Himalaya–Karakoram]].
 
 ## The config
 
@@ -244,9 +284,10 @@ Edit the template, never a generated file. Every generated style is checked by
 4. Upload the archives, deploy the worker (its allowlist comes from the config),
    and publish the style, which gains the region's sources and a hole in the mask.
 
-> [!important] A region outside Australia waits for `global-basemap`
-> Terrain must never show without a base map underneath, and there's no
-> fallback. Until the base map is global, it covers Australia only.
+> [!important] Terrain needs a base map underneath
+> There's no fallback base map. Since 2026-11-26 ours is global
+> (`squiggly.v1.base-global`), so a region can go anywhere; before then, only
+> Australia had one.
 
 ## What's been verified
 

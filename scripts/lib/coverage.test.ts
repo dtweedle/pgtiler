@@ -77,10 +77,29 @@ describe("the production coverage file", () => {
   const config = loadConfig();
   const file = coverage(selectRegions(config, {}));
 
-  it("has a hole for australia and none for the test regions", () => {
-    assert.deepEqual(file.features.map((f) => f.properties.kind === "region" && f.properties.id), [false, "australia"]);
+  it("has a hole per production region and none for the test regions", () => {
+    assert.deepEqual(file.features.map((f) => f.properties.kind === "region" && f.properties.id), [
+      false,
+      "australia",
+      "new-zealand",
+      "himalaya-karakoram",
+    ]);
     const [, ...holes] = (file.features[0].geometry as Polygon).coordinates;
-    assert.deepEqual(holes.map(corners), [corners([[112, -44], [154, -44], [154, -10], [112, -10], [112, -44]])]);
+    assert.equal(holes.length, 3);
+    assert.deepEqual(holes[0] && corners(holes[0]), corners([[112, -44], [154, -44], [154, -10], [112, -10], [112, -44]]));
+    assert.deepEqual(holes[1] && corners(holes[1]), corners([[166, -48], [179, -48], [179, -34], [166, -34], [166, -48]]));
+  });
+
+  it("merges the Himalaya's six rectangles into one hole that traces them", () => {
+    const [, ...holes] = (file.features[0].geometry as Polygon).coordinates;
+    const himalaya = holes[2]!;
+    // Corners from the rectangles' outer edges: Karakoram, western Himalaya,
+    // Garhwal, Nepal, Bhutan, and the Darjeeling cell under Nepal's edge
+    assert.deepEqual(corners(himalaya), corners([
+      [73, 34], [73, 37], [78, 37], [78, 34], [79, 34], [79, 32], [81, 32], [81, 30], [96, 30],
+      [96, 26], [88, 26], [88, 27], [80, 27], [80, 29], [78, 29], [78, 31], [74, 31], [74, 34], [73, 34],
+    ]));
+    assertWinding(file.features[0].geometry as Polygon);
   });
 });
 
