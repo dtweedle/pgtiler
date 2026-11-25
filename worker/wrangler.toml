@@ -27,6 +27,12 @@ enabled = true
 # Repeated verbatim in each environment below: wrangler does NOT inherit
 # `vars` or bindings into named environments, so anything defined only at the
 # top level would silently vanish from `--env dev`.
+#
+# ALLOWED_ARCHIVES isn't here. deploy-worker.sh generates it from regions.yaml
+# on every deploy or local run and passes it with --var: both base maps, every
+# region's terrain and contours, and the still_served names. Adding a region
+# needs no edit to this file. A bare `wrangler deploy` would leave it unset,
+# which the worker reads as "serve any .pmtiles in the bucket".
 
 # ── dev ──────────────────────────────────────────────────────────────────
 
@@ -51,7 +57,6 @@ binding = "BUCKET"
 bucket_name = "squiggly-maps-v1"
 
 [env.dev.vars]
-ALLOWED_ARCHIVES = "squiggly.v1.base,squiggly.v1.contours,squiggly.v1.terrain,squiggly.v1.base-test,squiggly.v1.contours-test,squiggly.v1.terrain-test"
 CACHE_CONTROL = "public, max-age=31536000, immutable"
 UNVERSIONED_CACHE_CONTROL = "public, max-age=60, stale-while-revalidate=300"
 ARCHIVE_TTL_SECONDS = "60"
@@ -68,8 +73,7 @@ binding = "BUCKET"
 bucket_name = "squiggly-maps-v1"
 
 [env.production.vars]
-# Archives the worker will serve. Leave empty to serve any .pmtiles in the bucket.
-ALLOWED_ARCHIVES = "squiggly.v1.base,squiggly.v1.contours,squiggly.v1.terrain,squiggly.v1.base-test,squiggly.v1.contours-test,squiggly.v1.terrain-test"
+# ALLOWED_ARCHIVES comes from regions.yaml at deploy time (see the top of this file).
 
 # Tile URLs carry a version shortcode taken from the archive's R2 ETag, so a
 # given URL's bytes can never change. Cache them forever, in browsers as well as

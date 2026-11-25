@@ -259,7 +259,7 @@ added to both.
 
 | Var | Default | What |
 |-----|---------|------|
-| `ALLOWED_ARCHIVES` | the `squiggly.v1.*` set | Comma-separated allowlist. Empty = any `.pmtiles` in the bucket. |
+| `ALLOWED_ARCHIVES` | generated, not in `wrangler.toml` | Comma-separated allowlist. `deploy-worker.sh` generates it from `regions.yaml` on every deploy and local run and passes it with `--var`: both base maps, every region's terrain and contours, and the `still_served` names. Empty = any `.pmtiles` in the bucket, which is what a bare `wrangler deploy` would get. |
 | `CACHE_CONTROL` | `public, max-age=31536000, immutable` | Tiles requested at the current version. |
 | `UNVERSIONED_CACHE_CONTROL` | `public, max-age=60, stale-while-revalidate=300` | Tiles requested with no version, or a superseded one. |
 | `ARCHIVE_TTL_SECONDS` | `60` | How long an isolate reuses a cached archive ETag before re-checking R2. |

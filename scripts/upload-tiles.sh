@@ -9,7 +9,12 @@ set -euo pipefail
 #   ./scripts/upload-tiles.sh dev --dry-run   Extra arguments go to rclone
 #
 # Dev holds only the test data and production never does, so the two buckets
-# never share a file. There is no default environment. See docs/DEVELOPING.md.
+# never share a file. Which archives belong where comes from regions.yaml:
+#   dev         squiggly.v1.base-test and every test region's terrain and contours
+#   production  squiggly.v1.base and every other region's terrain and contours
+# Nothing else in tiles/ is uploaded, whatever its name: not a test region's
+# archive to production, nor an archive from before the regions existed.
+# There is no default environment. See docs/DEVELOPING.md.
 #
 # Every upload is multipart (--s3-upload-cutoff 0), however small the archive,
 # so dev's test archives get the same <hash>-<parts> ETag form as production's.
@@ -51,18 +56,22 @@ RCLONE_ARGS=("$@")
 
 # ── Find files to upload ─────────────────────────────────────────────────
 
-# Dev gets exactly the test archives; production gets everything else.
-want_test=false
-[[ "$ENVIRONMENT" == "dev" ]] && want_test=true
+source "$SCRIPT_DIR/regions.sh"
+read_lines WANTED node "$SCRIPT_DIR/regions.ts" archives "$ENVIRONMENT"
 
 files=()
-for f in "$TILES_DIR"/squiggly.v1.*.pmtiles; do
-    [[ -f "$f" ]] || continue
-    is_test=false
-    [[ "$(basename "$f" .pmtiles)" == *-test ]] && is_test=true
-    [[ "$is_test" == "$want_test" ]] && files+=("$f")
+missing=()
+for name in "${WANTED[@]}"; do
+    if [[ -f "$TILES_DIR/${name}.pmtiles" ]]; then
+        files+=("$TILES_DIR/${name}.pmtiles")
+    else
+        missing+=("$name")
+    fi
 done
 
+for name in ${missing[@]+"${missing[@]}"}; do
+    echo "  · ${name}.pmtiles isn't in tiles/ — not uploaded"
+done
 if [[ ${#files[@]} -eq 0 ]]; then
     echo "No archives for ${ENVIRONMENT} in $TILES_DIR"
     exit 0

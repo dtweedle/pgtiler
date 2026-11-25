@@ -238,24 +238,29 @@ Terrain appears twice deliberately: once feeding the `hillshade` layer (shaded
 relief drawn into the map) and once feeding the top-level `terrain` block (3D
 elevation of the whole scene). Same archive, two consumers.
 
-> [!info] The files in `styles/` are becoming templates
-> `scripts/generate-styles.ts` turns each one into the style for a set of
-> regions. The generated style has one terrain and one contour source per
-> region, the "no map here" mask, and the `squiggly` sprite. It has no 3D
-> terrain, which needs one terrain source covering every region. See
-> [[REGIONS#Generated styles]]. Until `upload-style.sh` moves onto the generator
-> (`regional-terrain`, task 7.3), it publishes the template as described below.
+That's the template. The files in `styles/` are templates now:
+`scripts/generate-styles.ts` turns each one into the style for a set of regions,
+and that's what's published. The generated style has one terrain and one contour
+source per region (`hillshade-australia`, `contours-australia`, …), the "no map
+here" mask over a `coverage` source, and the `squiggly` sprite. It has no 3D
+terrain, which needs one terrain source covering every region. See
+[[REGIONS#Generated styles]].
 
-`upload-style.sh dev|production` rewrites the host in these URLs to that
-environment's URL and uploads the result to `styles/squiggly-outdoor.json` in that
-environment's own bucket, where its worker serves it at
-`{URL}/styles/squiggly-outdoor.json`. That's the URL clients load the style from,
-so the style, its TileJSON and its tiles all come from one host. The same style
-file serves both environments; for dev each archive is swapped for its `-test`
-counterpart, since dev holds only the test data. It can't serve local Martin, whose
-URLs have a different shape, shown next. The preview's Stylesheets options load
-the files unrewritten, pointing at `maps.tweed.nz`, so they show no squiggly tiles
-until that host moves to the worker.
+`upload-style.sh dev|production` generates that environment's set, for its
+regions and on its URL, and uploads `styles/squiggly-outdoor.json`,
+`coverage.geojson` and the sprite sheets to the environment's own bucket, where
+its worker serves them at the same paths. `{URL}/styles/squiggly-outdoor.json` is
+the URL clients load the style from, so the style, its TileJSON and its tiles all
+come from one host. Dev's set holds the test regions, since dev holds only the
+test data.
+
+Before uploading anything, it fetches the TileJSON of every archive the style
+reads from the environment's URL, and stops if any fails. A style published ahead
+of its archives would draw nothing there, so the archives go first: upload them,
+deploy the worker, then publish the style.
+
+The generated styles can't serve local Martin, whose URLs have a different shape,
+shown next.
 
 > [!warning] The old root style URL stops working when the domain moves
 > Before the worker existed, the style was uploaded to the bucket root and

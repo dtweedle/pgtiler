@@ -137,7 +137,7 @@ Groups 1–9 change only local files, the local sandbox and the repo. Group 10 t
 
 ## 6. Test base map and the end of test-config.sh
 
-- [ ] 6.1 Make `generate-osm-tiles.sh --test` clip the Australia extract to the test regions' combined box from `regions.ts`, 146–149°E, 38–36°S. Verify `pmtiles show tiles/squiggly.v1.base-test.pmtiles` reports those bounds.
+- [x] 6.1 Make `generate-osm-tiles.sh --test` clip the Australia extract to the test regions' combined box from `regions.ts`, 146–149°E, 38–36°S. Verify `pmtiles show tiles/squiggly.v1.base-test.pmtiles` reports those bounds.
 - [ ] 6.2 Delete `scripts/test-config.sh` once nothing sources it, and the docs' references to it. Verify `grep -rn test-config scripts docs CLAUDE.md README.md preview worker` finds nothing.
 
 ## 7. Worker allowlist and publishing
@@ -145,13 +145,13 @@ Groups 1–9 change only local files, the local sandbox and the repo. Group 10 t
 - [ ] 7.1 Make `deploy-worker.sh` pass the allowlist from `regions.ts` to wrangler as `--var ALLOWED_ARCHIVES:…`, for every target including `--local`. The list holds the base archives, every region's terrain and contours, and `still_served`. In `wrangler.toml`, replace the hand-written values with a comment saying where they come from. Verify:
   - the generated list contains every name in today's production allowlist, except `squiggly.v1.terrain-test` and `squiggly.v1.contours-test`. Check first with `rclone lsf` that the production bucket holds neither;
   - `deploy-worker.sh --local` serves `squiggly.v1.terrain.test-bright`'s TileJSON.
-- [ ] 7.2 Make `upload-tiles.sh` choose archives from the config:
+- [x] 7.2 Make `upload-tiles.sh` choose archives from the config:
   - dev uploads the test regions' archives and `squiggly.v1.base-test`;
   - production uploads `squiggly.v1.base` and the production regions' archives, never a test region's or a file left over from before the rename.
 
   Verify with `--dry-run` for each environment, with test and production archives both in `tiles/`: the sandbox spec's "Upload with test archives present" scenario.
-- [ ] 7.3 Make `upload-style.sh` generate the environment's set with `generate-styles.ts`. It then checks that every archive the style references answers its TileJSON on the environment's URL. Only then does it upload `styles/squiggly-outdoor.json`, `coverage.geojson` and the four sprite files. Verify `upload-style.sh production --dry-run` refuses today, naming `squiggly.v1.terrain.australia`, which isn't uploaded yet.
-- [ ] 7.4 Update the docs:
+- [x] 7.3 Make `upload-style.sh` generate the environment's set with `generate-styles.ts`. It then checks that every archive the style references answers its TileJSON on the environment's URL. Only then does it upload `styles/squiggly-outdoor.json`, `coverage.geojson` and the four sprite files. Verify `upload-style.sh production --dry-run` refuses today, naming `squiggly.v1.terrain.australia`, which isn't uploaded yet.
+- [x] 7.4 Update the docs:
   - `docs/DEVELOPING.md`'s publish section;
   - `worker/README.md`: the allowlist is generated;
   - `docs/SERVING.md`, wherever it describes the allowlist or the uploaded style;

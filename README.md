@@ -114,7 +114,7 @@ pgtiler/
 │   ├── generate-terrain-tiles.sh        # DEM → RGB terrain (PMTiles)
 │   ├── upload-tiles.sh                  # Upload production tiles to Cloudflare R2
 │   ├── deploy-worker.sh                 # Deploy / run the tile worker
-│   ├── upload-style.sh                  # Upload style JSON to R2
+│   ├── upload-style.sh                  # Publish the generated style, coverage file and sprite
 │   ├── check-terrain.ts                 # Verify a terrain build before upload (node)
 │   ├── terrain-extent.ts                # A region's box on the DEM's pixel grid (node)
 │   ├── test-config.sh                   # Shared test mode configuration
@@ -146,8 +146,8 @@ archives. Every publishing command names its environment.
 2. `cp .env.example .env` and fill in `R2_REMOTE`, the two buckets and the two URLs
 3. `./scripts/upload-tiles.sh dev` and `./scripts/deploy-worker.sh dev` — the test data on dev, to check the edge
 4. `./scripts/upload-tiles.sh production` — the real archives, already checked locally ([DEVELOPING.md](docs/DEVELOPING.md))
-5. `./scripts/deploy-worker.sh production`
-6. `./scripts/upload-style.sh dev|production` — the style, pointed at that environment's host and archives
+5. `./scripts/deploy-worker.sh production` — its allowlist comes from `regions.yaml`
+6. `./scripts/upload-style.sh dev|production` — the generated style, coverage file and sprite for that environment's regions. It refuses until the worker serves every archive the style reads
 
 > **Live on `maps.tweed.nz`** since 2026-11-24. `dev.tweed.nz` still serves the
 > same production archives until every client has moved to `maps.tweed.nz`; then

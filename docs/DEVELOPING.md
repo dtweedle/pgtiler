@@ -412,9 +412,9 @@ one (`openspec/specs/serving/environments/` has the rules):
 ### Test data to dev
 
 ```bash
-./scripts/upload-tiles.sh dev        # the -test archives → squiggly-maps-dev
-./scripts/upload-style.sh dev        # the style, pointed at dev.tweed.nz and the test archives
-./scripts/deploy-worker.sh dev       # only when the worker code changed
+./scripts/upload-tiles.sh dev        # the test regions' archives and squiggly.v1.base-test → squiggly-maps-dev
+./scripts/deploy-worker.sh dev       # when the worker code or regions.yaml changed
+./scripts/upload-style.sh dev        # the test regions' style, coverage file and sprite, on dev.tweed.nz
 ```
 
 Every upload is multipart (`--s3-upload-cutoff 0`, 64 MB parts), even for a
@@ -424,25 +424,27 @@ production's and the version code is derived the same way
 
 ```bash
 curl -s https://dev.tweed.nz/                                   # exactly the test archives
-curl -sD- -o /dev/null https://dev.tweed.nz/squiggly.v1.terrain-test.json | grep -i etag   # ends in -<parts>
+curl -sD- -o /dev/null https://dev.tweed.nz/squiggly.v1.terrain.test-bright.json | grep -i etag   # ends in -<parts>
 R2_PUBLIC_URL=https://dev.tweed.nz ./scripts/preview.sh         # real browser, real edge
 ```
 
 ### Real archives to production
 
 ```bash
-./scripts/upload-tiles.sh production --dry-run   # check what would go, then without --dry-run
-./scripts/upload-style.sh production
+./scripts/upload-tiles.sh production --dry-run    # check what would go, then without --dry-run
+./scripts/deploy-worker.sh production --dry-run   # check the allowlist, then without --dry-run
+./scripts/upload-style.sh production              # refuses until the worker serves every archive
 ```
 
-`upload-tiles.sh production` uploads every non-test archive in `tiles/`; rclone
-skips unchanged ones. To upload just the archive that changed, the explicit form
-leaves no doubt:
+`upload-tiles.sh production` uploads `squiggly.v1.base` and each production
+region's archives from `tiles/`, as `regions.yaml` lists them, and nothing else
+there; rclone skips unchanged ones. To upload just the archive that changed, the
+explicit form leaves no doubt:
 
 ```bash
 source .env
-rclone copyto tiles/squiggly.v1.terrain.pmtiles \
-  "$R2_REMOTE:$R2_BUCKET_PRODUCTION/squiggly.v1.terrain.pmtiles" \
+rclone copyto tiles/squiggly.v1.terrain.australia.pmtiles \
+  "$R2_REMOTE:$R2_BUCKET_PRODUCTION/squiggly.v1.terrain.australia.pmtiles" \
   --progress --s3-no-check-bucket --s3-upload-cutoff 0 --s3-chunk-size 64M
 ```
 
@@ -459,7 +461,11 @@ code is taken from the ETag.
 > production's real archives first with
 > `./scripts/deploy-worker.sh --local-remote production` ([[#4 · Worker]]).
 
-Nothing else needs to happen after an upload: no worker redeploy, no style
+A new region is different: deploy the worker, so its allowlist names the
+region's archives, then publish the style, which gains the region's sources and
+a hole in the mask. Its allowlist comes from `regions.yaml` on every deploy.
+
+Re-uploading an existing archive needs nothing else: no worker redeploy, no style
 upload, no purge. The new ETag moves every tile to a new URL. The worker notices
 within 60 s, and TileJSON's 5-minute cache does the rest
 ([[CACHING#Versioning and redeploys]]).

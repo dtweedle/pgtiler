@@ -54,7 +54,7 @@ docker compose restart martin
 # own bucket; production only the real archives
 ./scripts/upload-tiles.sh dev          # test archives → dev bucket (production: real archives)
 ./scripts/deploy-worker.sh dev         # then: production
-./scripts/upload-style.sh dev          # style over the test archives on dev.tweed.nz
+./scripts/upload-style.sh dev          # generated style + coverage + sprite on dev.tweed.nz; refuses until its archives are served
 ./scripts/deploy-worker.sh --local-remote production   # new worker code vs production's real archives, read-only
 
 # Test mode — all generation scripts accept --test for fast iteration

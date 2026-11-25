@@ -16,6 +16,7 @@ set -euo pipefail
 # Usage:
 #   ./scripts/deploy-worker.sh dev            Deploy the dev worker (dev.tweed.nz)
 #   ./scripts/deploy-worker.sh production     Deploy the production worker
+#   ./scripts/deploy-worker.sh production --dry-run   Build and list the bindings, deploy nothing
 #   ./scripts/deploy-worker.sh --local        Run locally against a local R2 emulation
 #   ./scripts/deploy-worker.sh --local-remote [dev|production]
 #                                             Run locally against a real bucket, read-only
@@ -29,6 +30,11 @@ set -euo pipefail
 # never share a file. `--local-remote production` runs new worker code against
 # production's real archives before deploying it; the worker never writes, so it
 # can't change them. See openspec/specs/serving/environments.
+#
+# ALLOWED_ARCHIVES, the archives the worker may serve, is generated from
+# regions.yaml on every run and passed to wrangler with --var: both base maps,
+# every region's terrain and contours, and the still_served names users' maps
+# still request. It isn't written in wrangler.toml. See docs/REGIONS.md.
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -60,6 +66,26 @@ if [[ ! -d "$WORKER_DIR/node_modules" ]]; then
     npm --prefix "$WORKER_DIR" install
 fi
 
+# Deploy targets take one extra argument, --dry-run, and nothing else, so a
+# mistyped flag can't fall through to a real deploy.
+DRY_RUN=false
+if [[ "$MODE" == "dev" || "$MODE" == "production" ]]; then
+    for arg in ${DEV_ARGS[@]+"${DEV_ARGS[@]}"}; do
+        if [[ "$arg" == "--dry-run" ]]; then
+            DRY_RUN=true
+        else
+            echo "Error: '$arg' isn't accepted with $MODE; only --dry-run is."
+            exit 1
+        fi
+    done
+fi
+
+# The allowlist, from regions.yaml (validated in full first).
+source "$SCRIPT_DIR/regions.sh"
+read_lines ALLOWED node "$SCRIPT_DIR/regions.ts" allowlist
+ALLOWED_ARCHIVES="$(IFS=,; echo "${ALLOWED[*]}")"
+VAR_ARGS=(--var "ALLOWED_ARCHIVES:${ALLOWED_ARCHIVES}")
+
 # Never deploy code that doesn't compile or pass its tests.
 if [[ "$MODE" == "dev" || "$MODE" == "production" ]]; then
     echo "Running typecheck and tests before deploying..."
@@ -74,12 +100,27 @@ banner() {
     echo "  $1"
     echo "════════════════════════════════════════════════════════════════════"
     echo ""
+    echo "  Allowed archives (regions.yaml):"
+    printf '    %s\n' "${ALLOWED[@]}"
+    echo ""
+}
+
+# wrangler deploy, or with --dry-run a build that lists the bindings and deploys nothing.
+deploy() {
+    if $DRY_RUN; then
+        npx --prefix "$WORKER_DIR" wrangler deploy --cwd "$WORKER_DIR" --env "$1" "${VAR_ARGS[@]}" --dry-run
+        echo ""
+        echo "  Dry run: nothing was deployed."
+    else
+        npx --prefix "$WORKER_DIR" wrangler deploy --cwd "$WORKER_DIR" --env "$1" "${VAR_ARGS[@]}"
+    fi
 }
 
 case "$MODE" in
     dev)
         banner "Deploying tile worker → dev"
-        npx --prefix "$WORKER_DIR" wrangler deploy --cwd "$WORKER_DIR" --env dev
+        deploy dev
+        $DRY_RUN && exit 0
         echo ""
         echo "  Verify (wrangler printed the URL above):"
         echo "    curl -s https://dev.tweed.nz/ | head -20"
@@ -91,7 +132,8 @@ case "$MODE" in
         ;;
     production)
         banner "Deploying tile worker → PRODUCTION"
-        npx --prefix "$WORKER_DIR" wrangler deploy --cwd "$WORKER_DIR" --env production
+        deploy production
+        $DRY_RUN && exit 0
         echo ""
         echo "  Logs:  npx wrangler tail --env production   (from worker/)"
         echo ""
@@ -114,7 +156,7 @@ case "$MODE" in
             # for tiles instead of to this local worker.
             # ${a[@]+...} because bash 3.2 treats an empty array as unbound under set -u
             npx --prefix "$WORKER_DIR" wrangler dev --cwd "$WORKER_DIR" --env dev \
-                --port 8787 --local-upstream localhost:8787 \
+                --port 8787 --local-upstream localhost:8787 "${VAR_ARGS[@]}" \
                 ${DEV_ARGS[@]+"${DEV_ARGS[@]}"}
         else
             # An optional first argument picks the bucket: dev's (the default) or
@@ -127,7 +169,7 @@ case "$MODE" in
             echo "  Reading the REAL ${REMOTE_ENV} bucket, read-only (real multipart ETags)."
             echo ""
             npx --prefix "$WORKER_DIR" wrangler dev --cwd "$WORKER_DIR" --env "$REMOTE_ENV" \
-                --remote --port 8787 ${DEV_ARGS[@]+"${DEV_ARGS[@]}"}
+                --remote --port 8787 "${VAR_ARGS[@]}" ${DEV_ARGS[@]+"${DEV_ARGS[@]}"}
         fi
         ;;
 esac
