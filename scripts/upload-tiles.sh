@@ -54,6 +54,11 @@ source "$SCRIPT_DIR/environment.sh" "${1:-}"
 shift
 RCLONE_ARGS=("$@")
 
+# Keep the Mac awake while this runs: big uploads take the better part of an
+# hour, and a sleeping Mac stalls them part-way (2026-11-26: 40 of 79 GiB). A
+# multipart upload can't resume, so a stall means starting again.
+if command -v caffeinate >/dev/null 2>&1; then caffeinate -is -w $$ & fi
+
 # ── Find files to upload ─────────────────────────────────────────────────
 
 source "$SCRIPT_DIR/regions.sh"
