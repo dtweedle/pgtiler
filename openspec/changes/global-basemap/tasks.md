@@ -38,11 +38,11 @@ Groups 1–3 change only the repo and local files. Group 4 uploads to the produc
 
 ## 3. The first global archive
 
-- [ ] 3.1 Name the 2026-11-25 trial build, already at `tiles/squiggly.v1.base-global.pmtiles`, as the script would: set its metadata name with `pmtiles edit`. Verify:
+- [x] 3.1 Name the 2026-11-25 trial build, already at `tiles/squiggly.v1.base-global.pmtiles`, as the script would: set its metadata name with `pmtiles edit`. Verify:
   - `pmtiles show` reports the name, world bounds, z0–14 and the OpenStreetMap attribution;
   - a sample of tiles across the world is byte-identical before and after;
   - Martin serves it.
-- [ ] 3.2 Check it before it leaves the Mac. Render it through the preview at Bir, Queenstown, London, the Victorian Alps and the whole world, and compare tile sizes around Bright with `squiggly.v1.base`. Verify every view draws its expected features, and the Australian tiles are within a few percent of the old ones.
+- [x] 3.2 Check it before it leaves the Mac. Render it through the preview at Bir, Queenstown, London, the Victorian Alps and the whole world, and compare tile sizes around Bright with `squiggly.v1.base`. Verify every view draws its expected features, and the Australian tiles are within a few percent of the old ones.
 
 ## 4. Upload
 
