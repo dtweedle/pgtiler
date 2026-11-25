@@ -205,17 +205,16 @@ Groups 1–9 change only local files, the local sandbox and the repo. Group 10 t
 
 ## 10. Release (each task needs the user's go-ahead)
 
-- [ ] 10.1 Build `australia`:
-  - `./scripts/generate-terrain-tiles.sh --region australia`, about 6 h;
-  - `./scripts/generate-contours.sh --region australia`, which traces every tile again, since no cache exists;
-  - `node scripts/check-terrain.ts --region australia`.
-
-  Verify the check flags nothing, and the terrain bounds are 112–154°E, 10–44°S.
+- [ ] 10.1 Produce `australia`'s archives by reusing the live ones (decided 2026-11-25), not rebuilding: copy `tiles/squiggly.v1.terrain.pmtiles` and `tiles/squiggly.v1.contours.pmtiles` to `squiggly.v1.terrain.australia.pmtiles` and `squiggly.v1.contours.australia.pmtiles`, and set each one's metadata `name` to match with `pmtiles edit`. Its tiles are what production serves today; the terrain passed `check-terrain` in October. The per-region build at full scale is first exercised by the next real rebuild. Verify:
+  - `pmtiles show` gives the new names, with the attribution, bounds and zoom range unchanged;
+  - a sample of tiles at several zooms is byte-identical between each original and its copy;
+  - the terrain bounds are 112–154°E, 10–44°S.
 - [ ] 10.2 Upload them with `./scripts/upload-tiles.sh production`, next to the old archives. Verify with `rclone lsf` that the new objects are present and the old ones unchanged in size and ETag.
-- [ ] 10.3 Deploy the worker to production and to dev, which still serves users from the same bucket, with the generated allowlist. Verify on both hosts:
+- [ ] 10.3 Deploy the production worker with the generated allowlist, after recording its current version for rollback. Don't deploy dev yet (decided 2026-11-25): the published style points at `maps.tweed.nz`, so dev gains nothing, and dev.tweed.nz is what users' maps load. It's deployed with the dev switch. Verify on `maps.tweed.nz`:
   - the old archives' TileJSON and a sample of their tiles are byte-identical to before, as in the 2026-11-24 comparison;
-  - the new archives' TileJSON answers.
-- [ ] 10.4 Publish with `./scripts/upload-style.sh production`. Verify:
+  - the new archives' TileJSON answers;
+  - dev.tweed.nz is unchanged.
+- [ ] 10.4 Save the currently published style first: `upload-style.sh` can't regenerate it, so it's the rollback. Then publish with `./scripts/upload-style.sh production`. Verify:
   - `https://maps.tweed.nz/styles/squiggly-outdoor.json` names the australia sources;
   - `/coverage.geojson` and the sprite are served;
   - a headless render over Victoria shows hillshade, contours and labels, with the mask beyond Australia.
@@ -223,5 +222,5 @@ Groups 1–9 change only local files, the local sandbox and the repo. Group 10 t
 ## Workflow follow-up
 
 - Once nothing requests `squiggly.v1.terrain` or `squiggly.v1.contours`, remove them from `still_served`, redeploy both workers, and delete the objects (migration step 4). This needs the user's go-ahead.
-- The dev switch to `squiggly-maps-dev` still waits for clients to leave `dev.tweed.nz`. When it happens, run `./scripts/upload-tiles.sh dev` and `./scripts/upload-style.sh dev` as well, so dev gets the test regions.
+- The dev switch to `squiggly-maps-dev` still waits for clients to leave `dev.tweed.nz`. When it happens, deploy the dev worker (with its generated allowlist) and run `./scripts/upload-tiles.sh dev` and `./scripts/upload-style.sh dev`, so dev gets the test regions.
 - Archive the change after the release, once its specs describe what's live.

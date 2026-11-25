@@ -683,25 +683,30 @@ reporting the same heights on the same points. How to run it is in
 
 ## Test mode
 
-Every generation script takes `--test`, which swaps in a single 1°×1° DEM tile
-covering Bright, Victoria (`S37/E146` — alpine terrain, good paragliding, plenty
-of relief to check contours against). Outputs are suffixed `-test` and appear as
-separate toggleable layers in the preview page.
+Every generation script takes `--test`, which builds the two
+[[REGIONS#The test regions|test regions]] instead of the production ones:
+`test-bright`, 2×1 DEM tiles around Bright, Mt Buffalo and Mt Buller, and
+`test-kosciuszko`, one tile at Kosciuszko. That's alpine terrain, good
+paragliding and plenty of relief to check contours against, plus a seam between
+two DEM tiles and two separate holes in the mask. Their archives are named after
+the regions (`squiggly.v1.terrain.test-bright`, …), and the base map is clipped
+to their combined box as `squiggly.v1.base-test`.
 
-This turns hours into minutes (the terrain test build takes about 25 s) and is
-the only sane way to iterate on pipeline parameters. It is also what the
-worker's test suite runs against — the `-test` archives are real PMTiles files,
-so parsing, directory traversal and the `EtagMismatch` retry are genuinely
-exercised (see [[worker/README|worker/README.md]]).
+This turns hours into minutes: from scratch, all five test archives build in
+about 5 minutes. It's the only sane way to iterate on pipeline parameters. It is
+also what the worker's test suite runs against: `squiggly.v1.base-test` and
+`squiggly.v1.terrain.test-bright` are real PMTiles files, so parsing, directory
+traversal and the `EtagMismatch` retry are genuinely exercised (see
+[[worker/README|worker/README.md]]).
 
 What test mode can't show is anything that only appears at scale. The terrain
 conversion problems above are an example: on 284 tiles, a full table scan per
 lookup costs nothing.
 
-The one thing test archives cannot reproduce for serving: they are small enough
-to upload to R2 in a single part, so they get plain MD5 ETags. Production
-archives are multipart and get the `<hash>-<parts>` form, which is what version
-codes are derived from.
+Uploads are always multipart, even for a small test archive, so test archives
+on dev get the same `<hash>-<parts>` ETags as production's, which is what
+version codes are derived from. Only the sandbox's local worker gives them plain
+MD5 ETags.
 
 ---
 
