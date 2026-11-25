@@ -53,13 +53,17 @@ Groups 1–3 change only the repo and local files. Group 4 uploads to the produc
 
 ## 5. Release (each task needs the user's go-ahead)
 
-- [ ] 5.1 Deploy the production worker with the generated allowlist, after recording its current version for rollback. Verify:
+- [x] 5.1 Deploy the production worker with the generated allowlist, after recording its current version for rollback. Verify:
   - `squiggly.v1.base-global`'s TileJSON answers on maps.tweed.nz with its name and world bounds;
   - the other archives' TileJSON and sampled tiles are identical to before;
   - dev.tweed.nz is unchanged.
-- [ ] 5.2 Save the published style to the change's `rollback/`, then publish with `./scripts/upload-style.sh production`. Verify:
+
+  Done 2026-11-26: version `0d7848ab` (kept for rollback) replaced by `0b548b6c`, the same code with `squiggly.v1.base-global` added to the allowlist. Its TileJSON gives the name, bounds -180,-90,180,90 and z0–14, and its tiles answer at z0–14. The other five archives' TileJSON and sampled Bright tiles at z5, z8, z10 and z12 hash the same as before, and so does everything dev.tweed.nz serves.
+- [x] 5.2 Save the published style to the change's `rollback/`, then publish with `./scripts/upload-style.sh production`. Verify:
   - the published style's base source is `squiggly.v1.base-global`;
   - a headless render of the live style draws the base map at Bir and Queenstown, masked, and in Victoria with hillshade and contours.
+
+  Done 2026-11-26: the published style and coverage file are in `rollback/`, with how to restore them and the previous worker. The only difference in the new style is the base source's URL; the coverage file and sprite are unchanged. Headless renders of the live style show the base map at Bir (z11) and Queenstown (z10) under the hatching, hillshade over Victoria (z9) and contours at Mount Buffalo (z12), with no console errors or failed requests.
 
 ## Workflow follow-up
 

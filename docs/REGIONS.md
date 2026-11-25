@@ -12,7 +12,7 @@ related:
   - "[[SERVING]]"
   - "[[GLOSSARY]]"
   - "[[scripts/SCRIPTS]]"
-updated: 2026-11-25
+updated: 2026-11-26
 ---
 
 # Regions
@@ -48,7 +48,8 @@ areas are added one at a time as users arrive, starting after Australia with New
 Zealand and the Himalaya–Karakoram.
 
 Only terrain and contours are built per region. The base map is one archive of our
-own, global once `global-basemap` lands, and Australia-only until then. It's
+own, `squiggly.v1.base-global`, covering the whole world; production has served it
+since 2026-11-26 (OpenSpec change `global-basemap`). It's
 commodity data in a published schema, and building it per region would mean
 merging overlapping OSM extracts and clipping them to region edges. Terrain and
 contours are where our quality and our build cost sit. There's deliberately no

@@ -130,7 +130,7 @@ Update the docs in the same commit as the change they describe.
 
 Martin auto-serves any `.pmtiles` or `.mbtiles` file in `tiles/`. The filename (without extension) becomes the source ID — no config changes needed.
 
-**Regions (`regions.yaml`)** say where the map has detail: each is a named set of whole-degree rectangles with its own terrain and contour archives, plus two small test regions for the sandbox. Every pipeline, upload, the worker allowlist and the styles work from it, and production has served the per-region `australia` archives and the generated style since 2026-11-25 (OpenSpec change `regional-terrain`); see `docs/REGIONS.md`. New scripting is TypeScript run with plain `node`, in `scripts/lib/`.
+**Regions (`regions.yaml`)** say where the map has detail: each is a named set of whole-degree rectangles with its own terrain and contour archives, plus two small test regions for the sandbox. Every pipeline, upload, the worker allowlist and the styles work from it, and production has served the per-region `australia` archives and the generated style since 2026-11-25 (OpenSpec change `regional-terrain`), and the global base map since 2026-11-26 (`global-basemap`); see `docs/REGIONS.md`. New scripting is TypeScript run with plain `node`, in `scripts/lib/`.
 
 **Tile sources:**
 - `squiggly.v1.base-global` — OSM base map of the whole world, built from the planet (OpenMapTiles schema). `squiggly.v1.base` is the older Australia-only one, still served while clients move off it

@@ -12,7 +12,7 @@ related:
   - "[[SERVING]]"
   - "[[worker/README]]"
   - "[[scripts/SCRIPTS]]"
-updated: 2026-11-25
+updated: 2026-11-26
 ---
 
 # Developing
@@ -479,7 +479,7 @@ R2_PUBLIC_URL=https://dev.tweed.nz ./scripts/preview.sh         # real browser, 
 ./scripts/upload-style.sh production              # refuses until the worker serves every archive
 ```
 
-`upload-tiles.sh production` uploads `squiggly.v1.base` and each production
+`upload-tiles.sh production` uploads `squiggly.v1.base-global` and each production
 region's archives from `tiles/`, as `regions.yaml` lists them, and nothing else
 there; rclone skips unchanged ones. To upload just the archive that changed, the
 explicit form leaves no doubt:
