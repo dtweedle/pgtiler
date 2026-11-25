@@ -214,7 +214,7 @@ Groups 1–9 change only local files, the local sandbox and the repo. Group 10 t
   - the old archives' TileJSON and a sample of their tiles are byte-identical to before, as in the 2026-11-24 comparison;
   - the new archives' TileJSON answers;
   - dev.tweed.nz is unchanged.
-- [ ] 10.4 Save the currently published style first: `upload-style.sh` can't regenerate it, so it's the rollback. Then publish with `./scripts/upload-style.sh production`. Verify:
+- [x] 10.4 Save the currently published style first: `upload-style.sh` can't regenerate it, so it's the rollback. Then publish with `./scripts/upload-style.sh production`. Verify:
   - `https://maps.tweed.nz/styles/squiggly-outdoor.json` names the australia sources;
   - `/coverage.geojson` and the sprite are served;
   - a headless render over Victoria shows hillshade, contours and labels, with the mask beyond Australia.

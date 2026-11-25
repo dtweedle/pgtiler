@@ -24,12 +24,19 @@ updated: 2026-11-25
 > every region, the base map still shows, under a "no map here" mask. Adding a
 > region is an edit to that file plus a build, not a script change.
 
-> [!warning] Not released yet
-> Every pipeline, the uploads, the worker's allowlist, the styles and the sandbox
-> work from `regions.yaml`. Production still serves the pre-regions archives
-> (`squiggly.v1.terrain`, `squiggly.v1.contours`) and the old style until
-> `australia` is built, uploaded and published (`regional-terrain`'s release
-> tasks).
+> [!info] Live on `maps.tweed.nz` since 2026-11-25
+> - **Archives:** `squiggly.v1.terrain.australia` and `squiggly.v1.contours.australia`.
+>   They're the pre-regions archives copied and renamed, with byte-identical tiles,
+>   rather than a rebuild; the per-region build at full scale is first exercised
+>   by the next real rebuild.
+> - **Style:** the published `styles/squiggly-outdoor.json` is the generated one,
+>   with the mask, coverage file and sprite.
+> - **Old names:** `squiggly.v1.terrain` and `squiggly.v1.contours` are still
+>   served (`still_served`) for clients with their own styles.
+> - **dev.tweed.nz** is unchanged until the dev switch.
+>
+> The previous style is kept in
+> `openspec/changes/regional-terrain/rollback/` with the command to restore it.
 
 ---
 

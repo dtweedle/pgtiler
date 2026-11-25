@@ -221,7 +221,11 @@ moved to the production worker. Steps 1–4 are done; 5 and 6 remain:
 3. ✓ The `[[env.production.routes]]` block in `wrangler.toml` is active.
 4. ✓ `./scripts/deploy-worker.sh production` (version `09401734`).
 5. Move clients from `dev.tweed.nz` to `maps.tweed.nz` (same API, same archives,
-   same version codes). The style is at `/styles/squiggly-outdoor.json`; the old
+   same version codes). The style is at `/styles/squiggly-outdoor.json`. Since
+   2026-11-25 it's the generated per-region style, reading
+   `squiggly.v1.terrain.australia` and `squiggly.v1.contours.australia` (worker
+   version `0d7848ab`); a client with its own style keeps using the old names,
+   served while `regions.yaml`'s `still_served` lists them. The old
    bucket-root URL, `/squiggly-outdoor.json`, now parses as TileJSON for an
    archive called `squiggly-outdoor` and 404s. Only once `dev.tweed.nz` has no
    client traffic does dev move to the test bucket.
