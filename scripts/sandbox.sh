@@ -1,42 +1,41 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Local sandbox: the test area, served by the real tile worker, in the preview.
+# Local sandbox: the test regions, served the way production serves them, in
+# the preview.
 #
 # Builds any test archive that's missing (the real pipeline scripts in --test
-# mode), loads the test archives into the local worker's R2 emulation, then runs
-# the worker on :8787 and the preview on :8080 pointed at it. Ctrl-C stops both.
+# mode), generates the test style set (styles, coverage file, sprite), loads
+# both into the local worker's R2 emulation, then runs the worker on :8787 and
+# the preview on :8080 pointed at it. Ctrl-C stops both.
 #
 # Usage:
 #   ./scripts/sandbox.sh            Build missing test archives, then serve them
 #   ./scripts/sandbox.sh --rebuild  Rebuild the test archives from scratch first
 #
-# A local worker can't reproduce multipart ETags or the edge cache; use
-# deploy-worker.sh --local-remote or dev for those. See docs/DEVELOPING.md.
+# The test regions are in regions.yaml (test-bright, test-kosciuszko; see
+# docs/REGIONS.md). A local worker can't reproduce multipart ETags or the edge
+# cache; use deploy-worker.sh --local-remote or dev for those. See
+# docs/DEVELOPING.md.
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 WORKER_DIR="$PROJECT_DIR/worker"
 
-source "$SCRIPT_DIR/test-config.sh"
-
 WORKER_PORT=8787        # fixed by deploy-worker.sh --local
 PREVIEW_PORT=8080
-# The middle of the test tile (146–147°E, 37–36°S), at a zoom that shows all of
-# it. Bright itself sits on the tile's eastern edge.
-START_URL="http://localhost:${PREVIEW_PORT}/#8.5/-36.5/146.5"
+# Both test regions in view (146–149°E, 38–36°S), with the strip of mask
+# between them.
+START_URL="http://localhost:${PREVIEW_PORT}/#7/-37/147.5"
 
-# The dev environment's bucket_name in worker/wrangler.toml (Miniflare names the
-# local bucket after it), and where Miniflare keeps its local copy. Reset on
-# every start so the worker serves exactly what this script loads.
-BUCKET="squiggly-maps-dev"
+# Miniflare names the local bucket after the dev environment's bucket_name in
+# wrangler.toml, so read it from there rather than repeat it. Its local copy is
+# reset on every start so the worker serves exactly what this script loads.
+BUCKET="$(awk '/^\[\[env\.dev\.r2_buckets\]\]/ { inblock = 1; next }
+               inblock && /^bucket_name/ { gsub(/"/, "", $3); print $3; exit }' "$WORKER_DIR/wrangler.toml")"
 LOCAL_R2_STATE="$WORKER_DIR/.wrangler/state/v3/r2"
 WORKER_LOG="$PROJECT_DIR/datasets/tmp/sandbox-worker.log"
-
-DEM_TILE="$PROJECT_DIR/datasets/sources/copernicus-dem/${TEST_TILE}.tif"
-TEST_VRT="$PROJECT_DIR/datasets/sources/australia-terrain${TEST_SUFFIX}.vrt"
-TERRAIN_ARCHIVE="$PROJECT_DIR/tiles/squiggly.v1.terrain${TEST_SUFFIX}.pmtiles"
-CONTOURS_ARCHIVE="$PROJECT_DIR/tiles/squiggly.v1.contours${TEST_SUFFIX}.pmtiles"
+SET_DIR="$PROJECT_DIR/build/test"
 
 usage() {
     sed -n '/^# Usage:/,/^$/p' "$0" | sed 's/^# \{0,1\}//'
@@ -50,6 +49,11 @@ case "${1:-}" in
     -h|--help) usage 0 ;;
     *) echo "Error: unknown argument '$1'."; echo; usage ;;
 esac
+
+if [[ -z "$BUCKET" ]]; then
+    echo "Error: couldn't read the dev bucket_name from worker/wrangler.toml."
+    exit 1
+fi
 
 banner() {
     echo ""
@@ -70,66 +74,117 @@ for port in "$WORKER_PORT" "$PREVIEW_PORT"; do
     fi
 done
 
+# The test regions and what they need, from regions.yaml (validated in full).
+source "$SCRIPT_DIR/regions.sh"
+read_lines TEST_IDS node "$SCRIPT_DIR/regions.ts" ids --test
+read_lines TEST_TILES node "$SCRIPT_DIR/regions.ts" tiles --test
+read_lines ARCHIVES node "$SCRIPT_DIR/regions.ts" archives dev
+
 # ── Step 1: Test archives ─────────────────────────────────────────────────
 
-banner "Step 1/3 — Test archives"
+banner "Step 1/3 — Test archives (${TEST_IDS[*]})"
 
-build_terrain=false
-build_contours=false
-if $REBUILD || [[ ! -f "$TERRAIN_ARCHIVE" ]]; then build_terrain=true; fi
-if $REBUILD || [[ ! -f "$CONTOURS_ARCHIVE" ]]; then build_contours=true; fi
+missing() { $REBUILD || [[ ! -f "$PROJECT_DIR/tiles/$1.pmtiles" ]]; }
 
-if ! $build_terrain && ! $build_contours; then
-    echo "  Test terrain and contour archives present — nothing to build."
+terrain_ids=()
+contour_ids=()
+for id in "${TEST_IDS[@]}"; do
+    if missing "squiggly.v1.terrain.$id"; then terrain_ids+=("$id"); fi
+    if missing "squiggly.v1.contours.$id"; then contour_ids+=("$id"); fi
+done
+build_base=false
+if missing "squiggly.v1.base-test"; then build_base=true; fi
+
+if ((${#terrain_ids[@]} + ${#contour_ids[@]} == 0)) && ! $build_base; then
+    echo "  All ${#ARCHIVES[@]} test archives present — nothing to build."
     echo "  (--rebuild regenerates them.)"
 else
     if ! docker info >/dev/null 2>&1; then
-        echo "Error: Docker isn't running, and the test archives need building."
+        echo "Error: Docker isn't running, and test archives need building."
         exit 1
     fi
 
-    # Only the test tile, not the full DEM. Also builds the test VRTs.
-    if [[ ! -f "$DEM_TILE" || ! -f "$TEST_VRT" ]]; then
-        "$SCRIPT_DIR/download-copernicus-dem.sh" --test
+    if ((${#terrain_ids[@]} + ${#contour_ids[@]} > 0)); then
+        # Only the test regions' DEM tiles, not the full DEM. Also builds their VRTs.
+        need_dem=false
+        for tile in "${TEST_TILES[@]}"; do
+            [[ -f "$PROJECT_DIR/datasets/sources/copernicus-dem/${tile}.tif" ]] || need_dem=true
+        done
+        for id in "${TEST_IDS[@]}"; do
+            [[ -f "$PROJECT_DIR/datasets/sources/${id}-terrain.vrt" ]] || need_dem=true
+        done
+        if $need_dem; then "$SCRIPT_DIR/download-copernicus-dem.sh" --test; fi
     fi
 
-    # The contour pipeline reuses any per-tile output it finds, whatever
-    # parameters made it, so a rebuild has to clear it to take effect.
+    # The contour cache reuses any traced tile it finds, whatever parameters
+    # traced it, so a rebuild clears the test regions' tiles from it, along with
+    # their other intermediates. Other regions' cached tiles are left alone.
     if $REBUILD; then
-        echo "  --rebuild: clearing cached test intermediates"
-        rm -rf "$PROJECT_DIR/datasets/tmp/contours${TEST_SUFFIX}" \
-               "$PROJECT_DIR/datasets/tmp/smoothed-dem${TEST_SUFFIX}"
+        echo "  --rebuild: clearing the test regions' cached intermediates"
+        for tile in "${TEST_TILES[@]}"; do
+            rm -f "$PROJECT_DIR/datasets/tmp/contours/${tile}.geojson" \
+                  "$PROJECT_DIR/datasets/tmp/contours/${tile}.geojson.partial"
+        done
+        for id in "${TEST_IDS[@]}"; do
+            rm -f "$PROJECT_DIR/datasets/tmp/${id}-"*
+        done
     fi
 
-    if $build_terrain; then "$SCRIPT_DIR/generate-terrain-tiles.sh" --test; fi
-    if $build_contours; then "$SCRIPT_DIR/generate-contours.sh" --test; fi
+    for id in ${terrain_ids[@]+"${terrain_ids[@]}"}; do
+        "$SCRIPT_DIR/generate-terrain-tiles.sh" --region "$id"
+    done
+    for id in ${contour_ids[@]+"${contour_ids[@]}"}; do
+        "$SCRIPT_DIR/generate-contours.sh" --region "$id"
+    done
+    if $build_base; then
+        # The base map reads the whole Australia extract and clips it.
+        if [[ ! -f "$PROJECT_DIR/datasets/sources/australia.osm.pbf" ]]; then
+            "$SCRIPT_DIR/init.sh"
+        fi
+        "$SCRIPT_DIR/generate-osm-tiles.sh" --test
+    fi
 fi
 
 # ── Step 2: Load into the local worker ────────────────────────────────────
 
-banner "Step 2/3 — Load into the local worker"
+banner "Step 2/3 — Load into the local worker (bucket ${BUCKET})"
 
 if [[ ! -d "$WORKER_DIR/node_modules" ]]; then
     echo "  Installing worker dependencies..."
     npm --prefix "$WORKER_DIR" install
 fi
 
+# The test style set, regenerated every start: it takes seconds.
+node "$SCRIPT_DIR/generate-styles.ts" test | sed 's/^/  /'
+echo ""
+
 rm -rf "$LOCAL_R2_STATE"
 
+put() {
+    (cd "$WORKER_DIR" && npx wrangler r2 object put "${BUCKET}/$1" --file "$2" --local \
+        ${3:+--content-type "$3"} >/dev/null)
+}
+
 loaded=()
-for f in "$PROJECT_DIR"/tiles/squiggly.v1.*"${TEST_SUFFIX}".pmtiles; do
-    [[ -f "$f" ]] || continue
-    name="$(basename "$f" .pmtiles)"
+for name in "${ARCHIVES[@]}"; do
+    f="$PROJECT_DIR/tiles/${name}.pmtiles"
     echo "  ↑ ${name} ($(du -h "$f" | cut -f1 | tr -d ' '))"
-    (cd "$WORKER_DIR" && npx wrangler r2 object put "${BUCKET}/${name}.pmtiles" \
-        --file "$f" --local >/dev/null)
+    put "${name}.pmtiles" "$f"
     loaded+=("$name")
 done
 
-if [[ ${#loaded[@]} -eq 0 ]]; then
-    echo "Error: no test archives in tiles/ to load."
-    exit 1
-fi
+assets=()
+while IFS= read -r path; do assets+=("$path"); done < <(cd "$SET_DIR" && find . -type f | sed 's|^\./||' | sort)
+for path in "${assets[@]}"; do
+    case "$path" in
+        *.geojson) type="application/geo+json" ;;
+        *.json) type="application/json" ;;
+        *.png) type="image/png" ;;
+        *) type="" ;;
+    esac
+    echo "  ↑ ${path}"
+    put "$path" "$SET_DIR/$path" "$type"
+done
 
 # ── Step 3: Serve ─────────────────────────────────────────────────────────
 
@@ -190,8 +245,18 @@ if [[ "$served" != "$expected" ]]; then
     exit 1
 fi
 
+# And the style set must be served where the style expects it.
+for path in styles/squiggly-outdoor.json coverage.geojson sprites/squiggly.json sprites/squiggly@2x.png; do
+    if ! curl -sf -o /dev/null "http://localhost:${WORKER_PORT}/${path}"; then
+        echo "Error: the worker doesn't serve /${path}."
+        exit 1
+    fi
+done
+
 echo "  Worker:  http://localhost:${WORKER_PORT}/  (${served})"
+echo "  Style:   http://localhost:${WORKER_PORT}/styles/squiggly-outdoor.json"
 echo "  Preview: ${START_URL}"
+echo "           Stylesheets → Squiggly Outdoor shows the generated style, with the mask."
 echo ""
 echo "  Ctrl-C stops both."
 echo ""

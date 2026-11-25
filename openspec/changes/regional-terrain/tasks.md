@@ -138,11 +138,11 @@ Groups 1–9 change only local files, the local sandbox and the repo. Group 10 t
 ## 6. Test base map and the end of test-config.sh
 
 - [x] 6.1 Make `generate-osm-tiles.sh --test` clip the Australia extract to the test regions' combined box from `regions.ts`, 146–149°E, 38–36°S. Verify `pmtiles show tiles/squiggly.v1.base-test.pmtiles` reports those bounds.
-- [ ] 6.2 Delete `scripts/test-config.sh` once nothing sources it, and the docs' references to it. Verify `grep -rn test-config scripts docs CLAUDE.md README.md preview worker` finds nothing.
+- [x] 6.2 Delete `scripts/test-config.sh` once nothing sources it, and the docs' references to it. Verify `grep -rn test-config scripts docs CLAUDE.md README.md preview worker` finds nothing.
 
 ## 7. Worker allowlist and publishing
 
-- [ ] 7.1 Make `deploy-worker.sh` pass the allowlist from `regions.ts` to wrangler as `--var ALLOWED_ARCHIVES:…`, for every target including `--local`. The list holds the base archives, every region's terrain and contours, and `still_served`. In `wrangler.toml`, replace the hand-written values with a comment saying where they come from. Verify:
+- [x] 7.1 Make `deploy-worker.sh` pass the allowlist from `regions.ts` to wrangler as `--var ALLOWED_ARCHIVES:…`, for every target including `--local`. The list holds the base archives, every region's terrain and contours, and `still_served`. In `wrangler.toml`, replace the hand-written values with a comment saying where they come from. Verify:
   - the generated list contains every name in today's production allowlist, except `squiggly.v1.terrain-test` and `squiggly.v1.contours-test`. Check first with `rclone lsf` that the production bucket holds neither;
   - `deploy-worker.sh --local` serves `squiggly.v1.terrain.test-bright`'s TileJSON.
 - [x] 7.2 Make `upload-tiles.sh` choose archives from the config:
@@ -161,7 +161,7 @@ Groups 1–9 change only local files, the local sandbox and the repo. Group 10 t
 
 ## 8. Sandbox and preview
 
-- [ ] 8.1 Make `sandbox.sh` serve the test regions:
+- [x] 8.1 Make `sandbox.sh` serve the test regions:
   - build whichever of the five test archives is missing: two terrain, two contour and `squiggly.v1.base-test`. It downloads the test DEM tiles if they're missing, and the Australia extract via `init.sh` if the base map needs building and the extract is missing;
   - `--rebuild` clears only the test regions' tiles from the contour cache, plus their intermediates;
   - regenerate `build/test/` on every start, and load it with the archives;
@@ -172,10 +172,10 @@ Groups 1–9 change only local files, the local sandbox and the repo. Group 10 t
   - with everything present, no generation script runs;
   - `http://localhost:8787/` lists the five;
   - `/coverage.geojson`, `/styles/squiggly-outdoor.json` and `/sprites/squiggly.json` answer.
-- [ ] 8.2 Make the preview use the worker when one is configured: its Stylesheets options load `{worker}/styles/<name>.json`, and Maps defaults to the worker's base archive instead of OpenFreeMap. Third-party base maps stay as options. Verify with headless Chrome against the sandbox:
+- [x] 8.2 Make the preview use the worker when one is configured: its Stylesheets options load `{worker}/styles/<name>.json`, and Maps defaults to the worker's base archive instead of OpenFreeMap. Third-party base maps stay as options. Verify with headless Chrome against the sandbox:
   - the first load makes no request to a third-party base-map host;
   - the five archives appear under Maps, Contours, Hillshade and Terrain.
-- [ ] 8.3 Move `worker/src/services/tile-service.test.ts` from `squiggly.v1.terrain-test` to `squiggly.v1.terrain.test-bright`, and check its hard-coded Bright tile still exists in the new archive. Verify `npm --prefix worker test` and `npm --prefix worker run typecheck` pass.
+- [x] 8.3 Move `worker/src/services/tile-service.test.ts` from `squiggly.v1.terrain-test` to `squiggly.v1.terrain.test-bright`, and check its hard-coded Bright tile still exists in the new archive. Verify `npm --prefix worker test` and `npm --prefix worker run typecheck` pass.
 - [ ] 8.4 Delete the old single-tile test outputs:
   - `tiles/squiggly.v1.terrain-test.pmtiles` and `tiles/squiggly.v1.contours-test.pmtiles`;
   - `datasets/tmp/*-test*`;
@@ -183,7 +183,7 @@ Groups 1–9 change only local files, the local sandbox and the repo. Group 10 t
   - the `-test` VRTs.
 
   Verify `./scripts/sandbox.sh` still starts and lists the five archives.
-- [ ] 8.5 Update the docs:
+- [x] 8.5 Update the docs:
   - `docs/DEVELOPING.md`'s sandbox section: two regions, what to look for, and comparing against the inspection report;
   - `preview/PREVIEW.md`;
   - the README quick start.

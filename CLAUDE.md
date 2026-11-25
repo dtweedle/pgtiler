@@ -58,7 +58,7 @@ docker compose restart martin
 ./scripts/deploy-worker.sh --local-remote production   # new worker code vs production's real archives, read-only
 
 # Test mode — all generation scripts accept --test for fast iteration
-./scripts/download-copernicus-dem.sh --test   # just the test tile, if the full DEM isn't downloaded
+./scripts/download-copernicus-dem.sh --test   # just the test regions' three tiles, if the full DEM isn't downloaded
 ./scripts/build-vrts.sh --test
 ./scripts/generate-contours.sh --test
 ./scripts/generate-terrain-tiles.sh --test

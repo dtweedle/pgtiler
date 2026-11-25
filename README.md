@@ -42,11 +42,12 @@ docker compose restart martin              # 5. pick up the new archives
 ./scripts/preview.sh                       # 6. http://localhost:8080
 ```
 
-Every generation script takes `--test`, which builds a single 1°×1° tile around
-Bright, Victoria in minutes. **Use it before any full build.** To see the test
-area served the way production serves it, run `./scripts/sandbox.sh`: it builds
-what's missing (only the test DEM tile is needed) and opens the preview against a
-local copy of the tile worker. The workflow is in
+Every generation script takes `--test`, which builds the two small test regions
+from `regions.yaml` (three DEM tiles around Bright and Kosciuszko) in minutes.
+**Use it before any full build.** To see them served the way production serves
+them, run `./scripts/sandbox.sh`: it builds what's missing (only the test DEM
+tiles are needed) and opens the preview against a local copy of the tile worker,
+with the published style and its "no map here" mask. The workflow is in
 [docs/DEVELOPING.md](docs/DEVELOPING.md).
 
 ## Tile archives
@@ -117,9 +118,9 @@ pgtiler/
 │   ├── upload-style.sh                  # Publish the generated style, coverage file and sprite
 │   ├── check-terrain.ts                 # Verify a terrain build before upload (node)
 │   ├── terrain-extent.ts                # A region's box on the DEM's pixel grid (node)
-│   ├── test-config.sh                   # Shared test mode configuration
+│   ├── regions.sh                       # Region selection for the shell scripts (sourced)
 │   ├── preview.sh                       # Start local preview server
-│   ├── sandbox.sh                       # Test area via the local worker + preview
+│   ├── sandbox.sh                       # Test regions via the local worker + preview
 │   ├── regions.ts                       # regions.yaml for the shell scripts (node)
 │   ├── generate-styles.ts               # Styles, coverage file and sprite per set (node)
 │   ├── lib/                             # TypeScript modules + tests (npm --prefix scripts test)

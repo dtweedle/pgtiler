@@ -24,11 +24,8 @@ const PRESENT = { z: 6, x: 57, y: 38 };
 const ABSENT = { z: 6, x: 1, y: 1 };
 
 /**
- * A tile that exists in terrain-test (Bright, VIC).
- *
- * Hard-coded rather than derived from the header: terrain-test's centerLon /
- * centerLat are junk (they point at Argentina), so the usual centre-of-bounds
- * calculation lands on empty space.
+ * A tile that exists in the test-bright region's terrain (Bright, VIC).
+ * Hard-coded, so the test doesn't lean on the header's centre.
  */
 const RASTER_PRESENT = { z: 8, x: 231, y: 155 };
 
@@ -37,7 +34,7 @@ let rasterBytes: Uint8Array;
 
 beforeAll(() => {
   vectorBytes = readArchive("squiggly.v1.base-test");
-  rasterBytes = readArchive("squiggly.v1.terrain-test");
+  rasterBytes = readArchive("squiggly.v1.terrain.test-bright");
 });
 
 const config = (): Config => loadConfig({ BUCKET: {} as R2Bucket } as Env);

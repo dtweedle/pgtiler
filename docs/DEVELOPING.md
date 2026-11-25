@@ -91,11 +91,6 @@ Buller, and `test-kosciuszko`, one tile at Kosciuszko. That's alpine terrain,
 good paragliding and plenty of relief to judge contours and hillshade against,
 plus a seam between DEM tiles and two separate holes in the mask.
 
-> [!warning] Moving over
-> The DEM download, VRTs, terrain and contours already use the test regions. The
-> base map still clips to the single Bright tile from `scripts/test-config.sh`,
-> until `regional-terrain` moves it over.
-
 The DEM pipelines need only the test regions' three tiles, not the full 27 GB
 download. On a new machine, fetch just those; it builds the test VRTs too:
 
@@ -107,36 +102,40 @@ download. On a new machine, fetch just those; it builds the test VRTs too:
 ./scripts/build-vrts.sh --test              # the test regions' VRTs (seconds)
 ./scripts/generate-terrain-tiles.sh --test  # both test regions, about a minute
 ./scripts/generate-contours.sh --test       # about 10 minutes, mostly tippecanoe
-./scripts/generate-osm-tiles.sh --test      # minutes — still reads the full .pbf, clips with --bounds
+./scripts/generate-osm-tiles.sh --test      # about 2 minutes — reads the full .pbf, clips to the test regions
 docker compose restart martin               # pick up the new archives
 ```
 
 Test terrain and contours are named after their regions, like any region's:
 `tiles/squiggly.v1.terrain.test-bright.pmtiles`,
 `tiles/squiggly.v1.contours.test-kosciuszko.pmtiles` and so on, intermediates
-`datasets/tmp/test-bright-*`. The test base map is still `squiggly.v1.base-test`.
+`datasets/tmp/test-bright-*`. The test base map is `squiggly.v1.base-test`,
+the Australia extract clipped to the test regions' box, 146–149°E, 38–36°S.
 Test outputs sit alongside the full archives and appear as separate options in
 the preview, so they never overwrite real output.
 
-The worker's test suite reads these same `-test` archives (see
-[[#4 · Worker]]), so regenerate them when a pipeline's output format changes.
+The worker's test suite reads two of these, `squiggly.v1.base-test` and
+`squiggly.v1.terrain.test-bright` (see [[#4 · Worker]]), so regenerate them when
+a pipeline's output format changes.
 
 > [!warning] Contours cache their per-tile output
 > `generate-contours.sh` skips any DEM tile whose GeoJSON already exists in
-> `datasets/tmp/contours/` (or `contours-test/`). That's what makes it resumable,
-> and it also means **a parameter change does nothing until you delete that folder**:
+> `datasets/tmp/contours/`, shared by every region. That's what makes it
+> resumable, and it also means **a parameter change does nothing until you
+> delete the cached tiles**. `./scripts/sandbox.sh --rebuild` clears the test
+> regions' three; for everything:
 > ```bash
-> rm -rf datasets/tmp/contours-test    # or datasets/tmp/contours for the full set
+> rm -rf datasets/tmp/contours
 > ```
 > Terrain and OSM always rebuild from scratch.
 
 ### What test mode can't tell you
 
 > [!important] Things only scale reveals
-> - **Seams between DEM tiles.** The test tile has no neighbours: its edges meet
->   the 0 nodata fill, not another tile. Cross-tile problems — terrain seams,
->   tippecanoe merging contours across tile edges — only show up in a multi-tile
->   build.
+> - **Seams at scale.** `test-bright`'s two tiles share one edge, along 37°S,
+>   which catches a seam between DEM tiles. Problems that need many tiles, or
+>   tile corners where four meet, only show up in a larger build: use a scratch
+>   region (below).
 > - **Runtime, memory and disk.** A full build is roughly 868× the work. Use the
 >   [[#5 · Pre-flight and the full build|pre-flight]] estimates, not the test
 >   timings.
@@ -252,25 +251,40 @@ with fields `elevation` and `ID`. There is no `is_major` field: see
 ## 3 · Look at it
 
 The quickest way to look at test output is the sandbox. It serves the test
-archives through the real worker code, the same path production uses:
+regions through the real worker code, the same path production uses, with the
+style production publishes:
 
 ```bash
 ./scripts/sandbox.sh              # worker on :8787, preview on :8080; Ctrl-C stops both
 ./scripts/sandbox.sh --rebuild    # regenerate the test archives first
 ```
 
-It builds any missing test archive (fetching only the test DEM tile if the full
-DEM isn't downloaded), resets the local worker's R2 emulation and loads every
-`tiles/*-test.pmtiles` into it, checks the worker serves exactly those, then prints
-a preview URL that opens on the test tile. The worker's log goes to
-`datasets/tmp/sandbox-worker.log`. Pick the `(worker)` options in the sidebar.
+What it does:
+1. **Builds whichever of the five test archives is missing:** both test regions'
+   terrain and contours, and `squiggly.v1.base-test`. It fetches only the test
+   regions' three DEM tiles if the full DEM isn't downloaded, and the Australia
+   extract if the base map needs it. From scratch that's about 15 minutes, mostly
+   contours.
+2. **Generates the test style set** (`build/test/`: the styles, coverage file and
+   sprite, on `http://localhost:8787`) every start.
+3. **Resets the local worker's R2 emulation and loads both into it,** then checks
+   the worker serves exactly the five archives and the style set.
+4. **Prints a preview URL with both test regions in view.** The preview opens over
+   the worker's test base map, not a third-party one. The worker's log goes to
+   `datasets/tmp/sandbox-worker.log`.
+
+Then pick **Stylesheets → Squiggly Outdoor**: the generated style, with both
+regions' hillshade and contours showing through two holes in the "no map here"
+mask. Compare it with the
+[[openspec/changes/archive/2026-11-25-spike-region-assumptions/inspection/index|spike's inspection report]],
+view by view. The `(worker)` options in the sidebar show each archive on its own.
 
 > [!note] What the sandbox can't show
 > Local objects get single-part MD5 ETags and there's no edge cache, so multipart
 > versioning and caching across PoPs still need [[#4 · Worker|`--local-remote`]]
 > or [[#7 · Publish|dev]]. `--rebuild` matters after changing a
-> contour parameter: it clears the cached per-tile contours that a plain build
-> would reuse.
+> contour parameter: it clears the test regions' cached per-tile contours, which
+> a plain build would reuse.
 
 To look at full builds, use Martin instead:
 
@@ -280,15 +294,17 @@ docker compose restart martin     # after any new archive
 ```
 
 The sidebar has option groups: **Maps**, **Contours**, **Hillshade**,
-**Terrain** and **Stylesheets**. Each Martin layer has a full and a `-test` option. If
+**Terrain** and **Stylesheets**. The Martin options list every archive in Martin's
+catalog, so each region's archives appear as soon as they're built. If
 `R2_PUBLIC_URL` is set, the page also lists every archive that worker serves, read
 from its index (see [[#7 · Publish]]). Details are in
 [[preview/PREVIEW]].
 
-> [!note] Stylesheets read production
-> They load `styles/*.json` as-is, and those point at `maps.tweed.nz`, the
-> production worker, so they show production's archives, not your local build.
-> Use the Maps, Contours, Hillshade and Terrain options to look at a build.
+> [!note] Without a worker, Stylesheets read production
+> With no `R2_PUBLIC_URL`, they load the templates in `styles/`, which point at
+> `maps.tweed.nz`, the production worker. Use the Maps, Contours, Hillshade and
+> Terrain options to look at a local build, or the sandbox to see the generated
+> style.
 
 What to look for:
 
@@ -298,8 +314,12 @@ What to look for:
 - **Contours:** lines that stay continuous across zooms 8–14. Visibly stepped,
   grid-following lines mean the smoothing pass didn't run. Gaps in dense
   alpine areas mean features were dropped.
-- **Base:** a test build is clipped to the Bright tile, so blank outside it is
-  expected.
+- **Base:** the test base map is clipped to 146–149°E, 38–36°S. Outside it the
+  style draws only its background colour, the land colour, so sea and land look
+  the same there. That's expected.
+- **The mask** (generated styles only): two clear holes, a dashed edge line on
+  each region boundary and nowhere else, labels sharp above the mask, nothing
+  at z3 and full strength by z5.
 
 ---
 
@@ -308,7 +328,7 @@ What to look for:
 ```bash
 cd worker
 npm run typecheck     # worker source and tests, separately
-npm test              # vitest against the real tiles/*-test.pmtiles archives
+npm test              # vitest against the real test archives in tiles/
 ```
 
 Both run automatically before `deploy-worker.sh dev` and `production`, which
@@ -322,7 +342,8 @@ worker, and you can query it directly while it runs:
 ./scripts/sandbox.sh
 
 curl -s http://localhost:8787/                                  # archive index
-curl -s http://localhost:8787/squiggly.v1.terrain-test.json     # TileJSON: check bounds + attribution
+curl -s http://localhost:8787/squiggly.v1.terrain.test-bright.json   # TileJSON: check bounds + attribution
+curl -s http://localhost:8787/styles/squiggly-outdoor.json            # the generated test style
 ```
 
 `./scripts/deploy-worker.sh --local` starts the worker alone, against whatever the
@@ -360,8 +381,7 @@ Layout, config and deploy targets are in [[worker/README]].
   Contours take hours.
 - [ ] **Keep the Mac awake:** prefix the command with `caffeinate -is`.
 - [ ] **Keep the current archive for rollback,** outside `tiles/`. Martin serves
-  everything in `tiles/`, and `upload-tiles.sh` uploads every non-test
-  `squiggly.v1.*.pmtiles` there.
+  everything in `tiles/`.
   ```bash
   mkdir -p datasets/tmp/previous
   cp tiles/squiggly.v1.terrain.australia.pmtiles datasets/tmp/previous/
@@ -384,7 +404,7 @@ docker compose run --rm pmtiles show /data/tiles/squiggly.v1.terrain.australia.p
 docker compose restart martin && ./scripts/preview.sh
 ```
 
-In the preview, visit regions the test tile can't represent: the Kimberley, the
+In the preview, visit places the test regions can't represent: the Kimberley, the
 Flinders Ranges, Tasmania, the Great Dividing Range. Also check a whole-degree
 line or two for seams.
 

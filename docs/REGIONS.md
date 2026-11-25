@@ -24,11 +24,12 @@ updated: 2026-11-25
 > every region, the base map still shows, under a "no map here" mask. Adding a
 > region is an edit to that file plus a build, not a script change.
 
-> [!warning] In progress: the pipelines don't read `regions.yaml` yet
-> The config, its validation, `scripts/regions.ts` and the style generator exist.
-> The DEM download, terrain and contour builds, uploads and sandbox still use the
-> fixed Australia box and the single Bright test tile, until `regional-terrain`'s
-> remaining task groups land. This note describes where that change is going.
+> [!warning] Not released yet
+> Every pipeline, the uploads, the worker's allowlist, the styles and the sandbox
+> work from `regions.yaml`. Production still serves the pre-regions archives
+> (`squiggly.v1.terrain`, `squiggly.v1.contours`) and the old style until
+> `australia` is built, uploaded and published (`regional-terrain`'s release
+> tasks).
 
 ---
 

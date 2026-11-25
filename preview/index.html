@@ -63,14 +63,7 @@
             <input type="radio" name="maps" value="topo">
             Topo (OpenTopoMap)
         </label>
-        <label class="radio-option">
-            <input type="radio" name="maps" value="squiggly-base">
-            squiggly.v1.base
-        </label>
-        <label class="radio-option">
-            <input type="radio" name="maps" value="squiggly-base-test">
-            squiggly.v1.base-test
-        </label>
+        <div id="martin-maps"></div>
         <div id="r2-maps"></div>
 
         <h2>Contours</h2>
@@ -78,14 +71,7 @@
             <input type="radio" name="contours" value="none" checked>
             None
         </label>
-        <label class="radio-option">
-            <input type="radio" name="contours" value="local">
-            squiggly.v1.contours
-        </label>
-        <label class="radio-option">
-            <input type="radio" name="contours" value="local-test">
-            squiggly.v1.contours-test
-        </label>
+        <div id="martin-contours"></div>
         <div id="r2-contours"></div>
 
         <h2>Hillshade</h2>
@@ -93,14 +79,7 @@
             <input type="radio" name="hillshade" value="none" checked>
             None
         </label>
-        <label class="radio-option">
-            <input type="radio" name="hillshade" value="local">
-            squiggly.v1.hillshade
-        </label>
-        <label class="radio-option">
-            <input type="radio" name="hillshade" value="local-test">
-            squiggly.v1.hillshade-test
-        </label>
+        <div id="martin-hillshade"></div>
         <label class="radio-option">
             <input type="radio" name="hillshade" value="esri">
             Hillshade (ESRI)
@@ -112,14 +91,7 @@
             <input type="radio" name="terrain" value="none" checked>
             None
         </label>
-        <label class="radio-option">
-            <input type="radio" name="terrain" value="local">
-            squiggly.v1.terrain
-        </label>
-        <label class="radio-option">
-            <input type="radio" name="terrain" value="local-test">
-            squiggly.v1.terrain-test
-        </label>
+        <div id="martin-terrain"></div>
         <div id="r2-terrain"></div>
 
         <h2>Stylesheets</h2>
@@ -194,9 +166,17 @@
         };
 
         // ── Map init ────────────────────────────────────────────────────────
+        // Pointed at a worker (the sandbox, dev), the map starts blank and switches
+        // to the worker's own base archive once its index loads, so nothing is
+        // requested from a third-party base map. OpenFreeMap and the others stay
+        // available as options. Without a worker it opens on OpenFreeMap.
+        if (R2_URL) {
+            document.querySelector('input[name="maps"][value="street"]').checked = false;
+            document.querySelector('input[name="maps"][value="none"]').checked = true;
+        }
         const map = new maplibregl.Map({
             container: 'map',
-            style: BASEMAPS.street,
+            style: R2_URL ? BASEMAPS.none : BASEMAPS.street,
             center: [150.62, -33.9],
             zoom: 9,
             maxPitch: 85,
@@ -443,43 +423,11 @@
             ];
         }
 
-        // ── Squiggly basemap styles (built statically) ──────────────────────
-        function buildSquigglyStyle(tileSourceId) {
-            return {
-                version: 8,
-                glyphs: GLYPHS_URL,
-                sources: { [tileSourceId]: { type: 'vector', url: `${MARTIN}/${tileSourceId}` } },
-                layers: buildOutdoorStyle(tileSourceId),
-            };
-        }
-
-        BASEMAPS['squiggly-base'] = buildSquigglyStyle('squiggly.v1.base');
-        BASEMAPS['squiggly-base-test'] = buildSquigglyStyle('squiggly.v1.base-test');
-
-        // ── DEM source configs ──────────────────────────────────────────────
-        // Bounds and zoom range come from Martin's TileJSON, i.e. from the archive
-        // itself. Hard-coding them went stale when terrain grew from the Eastern
-        // Seaboard to all of Australia, and MapLibre never requests a tile outside
-        // a source's bounds.
-        const TERRAIN_DEM_OPTS = {
-            type: 'raster-dem',
-            url: `${MARTIN}/squiggly.v1.terrain`,
-            encoding: 'terrarium',
-            tileSize: 512,
-        };
-
-        const TEST_TERRAIN_DEM_OPTS = {
-            type: 'raster-dem',
-            url: `${MARTIN}/squiggly.v1.terrain-test`,
-            encoding: 'terrarium',
-            tileSize: 512,
-        };
-
         // ── Contours layer management ───────────────────────────────────────
-        const CONTOUR_LAYERS = {
-            local: { sourceId: 'contours', sourceOpts: { type: 'vector', url: `${MARTIN}/squiggly.v1.contours` } },
-            'local-test': { sourceId: 'contours-test', sourceOpts: { type: 'vector', url: `${MARTIN}/squiggly.v1.contours-test` } },
-        };
+        // Filled in from Martin's catalog and the worker's index (see below).
+        // Bounds and zoom range come from each source's TileJSON, i.e. from the
+        // archive itself, and MapLibre never requests a tile outside them.
+        const CONTOUR_LAYERS = {};
 
         function contourLayerIds(sourceId) {
             return [`${sourceId}-line`, `${sourceId}-label`];
@@ -551,8 +499,6 @@
 
         // ── Hillshade layer management ──────────────────────────────────────
         const HILLSHADE_LAYERS = {
-            local: { sourceId: 'terrain-hillshade', sourceOpts: TERRAIN_DEM_OPTS, layerId: 'local-hillshade', type: 'hillshade' },
-            'local-test': { sourceId: 'terrain-test-hillshade', sourceOpts: TEST_TERRAIN_DEM_OPTS, layerId: 'test-hillshade', type: 'hillshade' },
             esri: {
                 sourceId: 'esri-hillshade',
                 sourceOpts: {
@@ -616,10 +562,7 @@
         }
 
         // ── Terrain (3D) management ─────────────────────────────────────────
-        const TERRAIN_SOURCES = {
-            local: { sourceId: 'terrain-3d', sourceOpts: TERRAIN_DEM_OPTS },
-            'local-test': { sourceId: 'terrain-test-3d', sourceOpts: TEST_TERRAIN_DEM_OPTS },
-        };
+        const TERRAIN_SOURCES = {};
 
         function applyTerrain(value) {
             active.terrain = value;
@@ -667,10 +610,11 @@
         });
 
         // ── Stylesheet radio handler ────────────────────────────────────────
-        const STYLESHEETS = {
-            'squiggly-outdoor': 'styles/squiggly-outdoor.json',
-            'hams-outdoor': 'styles/hams-outdoor.json',
-        };
+        // With a worker, the styles it serves: generated from the templates for its
+        // regions, with the "no map here" mask and sprite (scripts/generate-styles.ts).
+        // Without one, the templates in styles/, whose sources are on maps.tweed.nz.
+        const STYLESHEETS = Object.fromEntries(['squiggly-outdoor', 'hams-outdoor'].map(name =>
+            [name, R2_URL ? `${R2_URL}/styles/${name}.json` : `styles/${name}.json`]));
 
         document.querySelectorAll('input[name="stylesheet"]').forEach(radio => {
             radio.addEventListener('change', async e => {
@@ -688,13 +632,13 @@
             });
         });
 
-        // ── Worker options ──────────────────────────────────────────────────
-        // Built from the worker's index rather than fixed names, so whatever it
-        // serves (test archives in the sandbox, every region on dev) shows up
-        // without editing this page. Each archive's TileJSON decides its group.
-        const WORKER_GROUPS = ['maps', 'contours', 'hillshade', 'terrain'];
+        // ── Archive options: Martin and the worker ──────────────────────────
+        // Built from Martin's catalog and the worker's index rather than fixed
+        // names, so whatever they serve (every region, the test regions) shows up
+        // without editing this page. Each archive's type and layers decide its group.
+        const ARCHIVE_GROUPS = ['maps', 'contours', 'hillshade', 'terrain'];
 
-        function addWorkerRadio(groupName, value, label) {
+        function addArchiveRadio(origin, groupName, value, label) {
             const el = document.createElement('label');
             el.className = 'radio-option';
             el.innerHTML = `<input type="radio" name="${groupName}" value="${value}"> ${label}`;
@@ -704,15 +648,15 @@
                 else if (groupName === 'hillshade') applyHillshade(e.target.value);
                 else if (groupName === 'terrain') applyTerrain(e.target.value);
             });
-            document.getElementById(`r2-${groupName}`).appendChild(el);
+            document.getElementById(`${origin === 'worker' ? 'r2' : 'martin'}-${groupName}`).appendChild(el);
         }
 
-        function showWorkerNote(text) {
-            for (const groupName of WORKER_GROUPS) {
+        function showArchiveNote(origin, text) {
+            for (const groupName of ARCHIVE_GROUPS) {
                 const el = document.createElement('div');
                 el.className = 'worker-note';
                 el.textContent = text;
-                document.getElementById(`r2-${groupName}`).appendChild(el);
+                document.getElementById(`${origin === 'worker' ? 'r2' : 'martin'}-${groupName}`).appendChild(el);
             }
         }
 
@@ -722,39 +666,63 @@
             return resp.json();
         }
 
-        function addWorkerArchive(name, url, tilejson) {
-            const value = `worker:${name}`;
-            const label = `${name} (worker)`;
-            const ext = (tilejson.tiles?.[0] ?? '').split('.').pop();
+        /**
+         * One archive's options. `origin` is 'martin' or 'worker'; `url` its TileJSON.
+         * Vector archives with a contours layer go under Contours, other vector ones
+         * under Maps, and raster ones (terrarium terrain) under Hillshade and Terrain.
+         */
+        function addArchive(origin, name, url, { vector, vectorLayers = [] }) {
+            const value = `${origin}:${name}`;
+            const label = origin === 'worker' ? `${name} (worker)` : name;
+            const id = `${origin}-${name}`;
 
-            if (ext === 'mvt' || ext === 'pbf') {
-                if ((tilejson.vector_layers ?? []).some(l => l.id === 'contours')) {
-                    CONTOUR_LAYERS[value] = { sourceId: `worker-contours-${name}`, sourceOpts: { type: 'vector', url } };
-                    addWorkerRadio('contours', value, label);
+            if (vector) {
+                if (vectorLayers.some(l => l.id === 'contours')) {
+                    CONTOUR_LAYERS[value] = { sourceId: `${id}-contours`, sourceOpts: { type: 'vector', url } };
+                    addArchiveRadio(origin, 'contours', value, label);
                 } else {
-                    const sourceId = `worker-base-${name}`;
+                    const sourceId = `${id}-base`;
                     BASEMAPS[value] = {
                         version: 8,
                         glyphs: GLYPHS_URL,
                         sources: { [sourceId]: { type: 'vector', url } },
                         layers: buildOutdoorStyle(sourceId),
                     };
-                    addWorkerRadio('maps', value, label);
+                    addArchiveRadio(origin, 'maps', value, label);
                 }
                 return;
             }
 
-            // Raster archives are terrarium terrain: usable for hillshade and 3D
             const demOpts = { type: 'raster-dem', url, encoding: 'terrarium', tileSize: 512 };
-            HILLSHADE_LAYERS[value] = {
-                sourceId: `worker-hillshade-${name}`,
-                sourceOpts: demOpts,
-                layerId: `worker-hillshade-${name}-layer`,
-                type: 'hillshade',
-            };
-            TERRAIN_SOURCES[value] = { sourceId: `worker-3d-${name}`, sourceOpts: demOpts };
-            addWorkerRadio('hillshade', value, label);
-            addWorkerRadio('terrain', value, label);
+            HILLSHADE_LAYERS[value] = { sourceId: `${id}-hillshade`, sourceOpts: demOpts, layerId: `${id}-hillshade-layer`, type: 'hillshade' };
+            TERRAIN_SOURCES[value] = { sourceId: `${id}-3d`, sourceOpts: demOpts };
+            addArchiveRadio(origin, 'hillshade', value, label);
+            addArchiveRadio(origin, 'terrain', value, label);
+        }
+
+        async function loadMartinOptions() {
+            let catalog;
+            try {
+                catalog = await fetchJson(`${MARTIN}/catalog`);
+            } catch (err) {
+                console.warn(err);
+                showArchiveNote('martin', `Martin unreachable: ${MARTIN}`);
+                return;
+            }
+            const names = Object.keys(catalog.tiles ?? {}).sort();
+            const entries = await Promise.all(names.map(async name => {
+                const vector = catalog.tiles[name].content_type !== 'image/png';
+                try {
+                    const tilejson = vector ? await fetchJson(`${MARTIN}/${name}`) : {};
+                    return { name, vector, vectorLayers: tilejson.vector_layers ?? [] };
+                } catch (err) {
+                    console.warn(err);
+                    return null;
+                }
+            }));
+            for (const entry of entries.filter(Boolean)) {
+                addArchive('martin', entry.name, `${MARTIN}/${entry.name}`, entry);
+            }
         }
 
         async function loadWorkerOptions() {
@@ -763,7 +731,7 @@
                 index = await fetchJson(`${R2_URL}/`);
             } catch (err) {
                 console.warn(err);
-                showWorkerNote(`Worker unreachable: ${R2_URL}`);
+                showArchiveNote('worker', `Worker unreachable: ${R2_URL}`);
                 return;
             }
 
@@ -776,10 +744,24 @@
                 }
             }));
             for (const entry of entries.filter(Boolean)) {
-                addWorkerArchive(entry.name, entry.tilejson, entry.tilejsonDoc);
+                const ext = (entry.tilejsonDoc.tiles?.[0] ?? '').split('.').pop();
+                addArchive('worker', entry.name, entry.tilejson, {
+                    vector: ext === 'mvt' || ext === 'pbf',
+                    vectorLayers: entry.tilejsonDoc.vector_layers,
+                });
+            }
+
+            // Open on the worker's base map: production's if it serves one, else the test one.
+            const bases = entries.filter(Boolean).map(e => `worker:${e.name}`).filter(v => v in BASEMAPS);
+            const base = bases.find(v => v === 'worker:squiggly.v1.base') ?? bases[0];
+            const stylesheet = document.querySelector('input[name="stylesheet"]:checked');
+            if (base && (!stylesheet || stylesheet.value === 'none')) {
+                document.querySelector(`input[name="maps"][value="${base}"]`).checked = true;
+                map.setStyle(BASEMAPS[base]);
             }
         }
 
+        loadMartinOptions();
         if (R2_URL) loadWorkerOptions();
     </script>
 </body>

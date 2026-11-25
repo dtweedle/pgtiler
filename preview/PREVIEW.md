@@ -23,17 +23,17 @@ A local HTTP server is needed to avoid CORS issues when fetching from Martin on 
 
 ## How it works
 
-The sidebar has radio-button groups. The Martin options are fixed in `index.html`; the worker options are built from whatever the worker serves:
+The sidebar has radio-button groups. Besides a few fixed options, they're built from whatever Martin and the worker serve:
 
-- **Maps** — basemap: None, Street (OpenFreeMap), Satellite (ESRI), Topo (OpenTopoMap), `squiggly.v1.base`, `squiggly.v1.base-test`
-- **Contours** — none, local full, local test
-- **Hillshade** — none, local full, local test, ESRI
-- **Terrain** — 3D extrusion: none, local full, local test
-- **Stylesheets** — the production styles in `styles/` (`squiggly-outdoor`, `hams-outdoor`), loaded as-is
+- **Maps** — basemap: None, Street (OpenFreeMap), Satellite (ESRI), Topo (OpenTopoMap), then each base archive
+- **Contours** — none, then each contour archive (one per region)
+- **Hillshade** — none, each terrain archive (one per region), ESRI
+- **Terrain** — 3D extrusion: none, then each terrain archive
+- **Stylesheets** — `squiggly-outdoor` and `hams-outdoor`: with a worker, the styles it serves, generated for its regions with the "no map here" mask; without one, the templates in `styles/` as-is
 
-Local options read Martin on `localhost:3000`. The *Tile catalog* link opens Martin's `/catalog`, which lists everything Martin has discovered, including archives the sidebar doesn't offer.
+The Martin options come from Martin's `/catalog` on `localhost:3000` and each archive's TileJSON, so every region's archives appear once they're in `tiles/` and Martin has restarted. The *Tile catalog* link opens that catalog.
 
-If `R2_PUBLIC_URL` is set, the page reads that tile worker's index (`GET /`) and each archive's TileJSON, and adds an option marked `(worker)` per archive:
+If `R2_PUBLIC_URL` is set, the page also reads that tile worker's index (`GET /`) and each archive's TileJSON, and adds an option marked `(worker)` per archive. Both sources are grouped the same way:
 
 | TileJSON | Appears under |
 |---|---|
@@ -41,7 +41,9 @@ If `R2_PUBLIC_URL` is set, the page reads that tile worker's index (`GET /`) and
 | other vector tiles | Maps, drawn with the embedded outdoor style |
 | raster tiles (terrarium terrain) | Hillshade and Terrain |
 
-So a new archive or region shows up without editing the page. If the index can't be fetched, each worker section says *Worker unreachable* and the rest of the sidebar still works.
+So a new archive or region shows up without editing the page. If Martin's catalog or the worker's index can't be fetched, its sections say *unreachable* and the rest of the sidebar still works.
+
+With a worker, the page opens on the worker's own base archive (`squiggly.v1.base` if it serves one, else `squiggly.v1.base-test`) instead of OpenFreeMap, so nothing is requested from a third-party base map. Without one, it opens on OpenFreeMap.
 
 `preview.sh` writes `config.js` from `.env` on startup, and an exported value takes precedence, so you can target dev without editing `.env`:
 
@@ -49,12 +51,12 @@ So a new archive or region shows up without editing the page. If the index can't
 R2_PUBLIC_URL=https://dev.tweed.nz ./scripts/preview.sh
 ```
 
-`./scripts/sandbox.sh` points it at a local worker serving the test archives; see `docs/DEVELOPING.md`.
+`./scripts/sandbox.sh` points it at a local worker serving the test regions and their generated style; see `docs/DEVELOPING.md`.
 
-> **The Stylesheets options show production.** The style files' sources point at
-> `https://maps.tweed.nz`, the production worker, so they draw production's
-> archives rather than a local build.
+> **Without a worker, the Stylesheets options show production.** The templates'
+> sources point at `https://maps.tweed.nz`, the production worker, so they draw
+> production's archives rather than a local build.
 
 ## Styling
 
-The Squiggly Outdoor style is embedded in `index.html`, inspired by MapTiler Outdoor and written for the OpenMapTiles schema. `outdoor-style.json` is a standalone copy for editing in [Maputnik](https://maputnik.github.io/). Font glyphs come from `fonts.openmaptiles.org` (Open Sans Regular, Bold and Italic). The production styles live in `styles/` and are uploaded with `scripts/upload-style.sh`.
+The Squiggly Outdoor style is embedded in `index.html`, inspired by MapTiler Outdoor and written for the OpenMapTiles schema. `outdoor-style.json` is a standalone copy for editing in [Maputnik](https://maputnik.github.io/). Font glyphs come from `fonts.openmaptiles.org` (Open Sans Regular, Bold and Italic). The production style templates live in `styles/`; `scripts/upload-style.sh` publishes the style generated from them.
