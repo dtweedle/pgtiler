@@ -92,9 +92,9 @@ good paragliding and plenty of relief to judge contours and hillshade against,
 plus a seam between DEM tiles and two separate holes in the mask.
 
 > [!warning] Moving over
-> The DEM download, VRTs and terrain build already use the test regions.
-> Contours and the base map still build the single Bright tile from
-> `scripts/test-config.sh`, until `regional-terrain` moves them over.
+> The DEM download, VRTs, terrain and contours already use the test regions. The
+> base map still clips to the single Bright tile from `scripts/test-config.sh`,
+> until `regional-terrain` moves it over.
 
 The DEM pipelines need only the test regions' three tiles, not the full 27 GB
 download. On a new machine, fetch just those; it builds the test VRTs too:
@@ -106,17 +106,17 @@ download. On a new machine, fetch just those; it builds the test VRTs too:
 ```bash
 ./scripts/build-vrts.sh --test              # the test regions' VRTs (seconds)
 ./scripts/generate-terrain-tiles.sh --test  # both test regions, about a minute
-./scripts/generate-contours.sh --test       # minutes
+./scripts/generate-contours.sh --test       # about 10 minutes, mostly tippecanoe
 ./scripts/generate-osm-tiles.sh --test      # minutes — still reads the full .pbf, clips with --bounds
 docker compose restart martin               # pick up the new archives
 ```
 
-Test terrain is named after its regions, like any region's:
-`tiles/squiggly.v1.terrain.test-bright.pmtiles` and `…test-kosciuszko.pmtiles`,
-intermediates `datasets/tmp/test-bright-*`. Contours and the base map are still
-suffixed `-test` (`tiles/squiggly.v1.{base,contours}-test.pmtiles`). Test outputs
-sit alongside the full archives and appear as separate options in the preview,
-so they never overwrite real output.
+Test terrain and contours are named after their regions, like any region's:
+`tiles/squiggly.v1.terrain.test-bright.pmtiles`,
+`tiles/squiggly.v1.contours.test-kosciuszko.pmtiles` and so on, intermediates
+`datasets/tmp/test-bright-*`. The test base map is still `squiggly.v1.base-test`.
+Test outputs sit alongside the full archives and appear as separate options in
+the preview, so they never overwrite real output.
 
 The worker's test suite reads these same `-test` archives (see
 [[#4 · Worker]]), so regenerate them when a pipeline's output format changes.

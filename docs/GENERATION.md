@@ -250,30 +250,47 @@ Output: z0–14, 16 layers, attribution baked into the archive metadata.
 
 ```mermaid
 flowchart TD
-    A["868 GeoTIFFs<br/>datasets/sources/copernicus-dem/"] -->|"Step 1 · gdalwarp cubicspline<br/>one tile per container, 8 at once"| B["868 smoothed GeoTIFFs<br/>datasets/tmp/smoothed-dem/"]
-    B -->|"Step 2 · gdal_contour<br/>a line every 20 m"| C["868 GeoJSON files<br/>datasets/tmp/contours/"]
-    C -->|"Step 3 · tippecanoe<br/>all files at once"| D["contours.mbtiles<br/>vector tiles, z8–14"]
-    D -->|"Step 4 · pmtiles convert"| E["squiggly.v1.contours.pmtiles<br/>tiles/ · ~4.8 GB"]
+    A["the region's DEM tiles<br/>datasets/sources/copernicus-dem/"] -->|"Step 1 · gdalwarp cubicspline<br/>one tile per container, 8 at once"| B["smoothed GeoTIFFs<br/>datasets/tmp/smoothed-dem/"]
+    B -->|"Step 2 · gdal_contour<br/>a line every 20 m"| C["one GeoJSON per DEM tile<br/>datasets/tmp/contours/, shared by every region"]
+    C -->|"Step 3 · tippecanoe<br/>the region's files at once"| D["REGION-contours.mbtiles<br/>vector tiles, z8–14"]
+    D -->|"Step 4 · pmtiles convert"| E["squiggly.v1.contours.REGION.pmtiles<br/>tiles/ · ~4.8 GB for Australia"]
 ```
 
 **What happens, step by step:**
 
-1. **Smooth each DEM tile.** `gdalwarp -r cubicspline` resamples every GeoTIFF
-   into `datasets/tmp/smoothed-dem/`. This softens the pixel grid so the traced
+Contours are built once per [[REGIONS|region]] (`--region <id>`, `--test`, or every
+production region), from the DEM tiles inside its rectangles only, whatever
+else is on disk. The archive is `tiles/squiggly.v1.contours.<region>.pmtiles`,
+named the same inside its metadata.
+
+1. **Smooth each DEM tile.** `gdalwarp -r cubicspline` resamples each of the
+   region's GeoTIFFs into `datasets/tmp/smoothed-dem/`. This softens the pixel grid so the traced
    lines don't come out stair-stepped. Eight tiles run at once, each in its own
    container.
 2. **Trace the lines.** `gdal_contour -i 20` walks each smoothed tile and draws a
    line wherever the ground crosses a multiple of 20 m. Each line gets an
    `elevation` attribute. Output is one GeoJSON file per DEM tile.
-3. **Cut into vector tiles.** Tippecanoe reads all 868 GeoJSON files at once. It
-   joins lines across tile edges, simplifies them for each zoom, and writes vector
-   tiles for z8–14 into an MBTiles file.
+3. **Cut into vector tiles.** Tippecanoe reads the region's GeoJSON files at
+   once, simplifies the lines for each zoom, and writes vector tiles for z8–14
+   into `datasets/tmp/<region>-contours.mbtiles`. Lines aren't joined across DEM
+   tile edges: a contour crossing a 1° boundary stays two features, one per tile,
+   drawn by the same layer.
 4. **Convert to PMTiles.** `pmtiles convert` repackages the MBTiles. Tippecanoe's
    MBTiles has a proper index (`map_index`), so this step is quick, unlike terrain's
    ([[#Step 4 — Convert to PMTiles|see below]]).
 
 Steps 1 and 2 skip any tile whose output already exists, so an interrupted run
-resumes where it stopped. The smoothed GeoTIFFs are deleted at the end.
+resumes where it stopped. The traced GeoJSON is cached per DEM tile in one
+directory for every region: a tile inside two regions is traced once, and the
+second region only reruns steps 3 and 4. A trace is written under a `.partial`
+name and moved into place when it succeeds, so an interrupted trace isn't taken
+for a finished one. The smoothed GeoTIFFs are deleted at the end.
+
+> [!warning] The cache doesn't know what parameters made it
+> A cached tile counts as done whatever interval or smoothing traced it. After
+> changing either, delete the cached GeoJSON of the tiles to retrace:
+> `rm datasets/tmp/contours/<tile>.geojson`, or the whole directory to retrace
+> everything. `sandbox.sh --rebuild` does this for the test regions' tiles.
 
 ### Why upsample before tracing
 
@@ -305,8 +322,9 @@ time via `xargs -P`. Per-tile work is what makes the parallelism possible at all
 and it makes the step **resumable** — both stages skip tiles whose output already
 exists, so an interrupted run picks up where it stopped rather than restarting.
 
-Tippecanoe then merges every GeoJSON at once, which is where cross-tile
-consistency is recovered.
+Tippecanoe then cuts the region's GeoJSON into one tile pyramid. Simplifying
+each zoom over the whole region is what keeps neighbouring tiles' lines
+consistent.
 
 ### Parameters
 

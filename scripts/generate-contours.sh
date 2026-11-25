@@ -1,95 +1,76 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Generate vector contour lines from Copernicus DEM tiles and package
-# as PMTiles for Martin to serve.
+# Generate vector contour lines from Copernicus DEM tiles and package them as
+# one PMTiles archive per region, for Martin and the worker to serve.
 #
-# Pipeline:
-#   1. gdalwarp upsamples each .tif 3× with cubic spline → smoothed .tif
-#   2. gdal_contour per smoothed tile (parallel) → GeoJSON files
-#   3. tippecanoe merges all GeoJSON → vector MBTiles
-#   4. pmtiles convert → contours.pmtiles
+# Usage:
+#   ./scripts/generate-contours.sh                  Every production region (regions.yaml)
+#   ./scripts/generate-contours.sh --region <id>    One region
+#   ./scripts/generate-contours.sh --test           The test regions
 #
-# Input:    datasets/sources/copernicus-dem/*.tif
-# Output:   tiles/contours.pmtiles
+# Pipeline, per region:
+#   1. gdalwarp smooths each of the region's DEM tiles with a cubic spline
+#   2. gdal_contour traces each smoothed tile (parallel) → GeoJSON
+#   3. tippecanoe cuts the region's GeoJSON into vector MBTiles
+#   4. pmtiles convert → tiles/squiggly.v1.contours.<region>.pmtiles
+#
+# Steps 1–2 are cached per DEM tile in datasets/tmp/contours/, shared by every
+# region containing that tile: a tile already traced is reused, whatever
+# parameters traced it. After changing the interval or smoothing, delete the
+# cached GeoJSON of the tiles to retrace.
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-# ── Test mode ────────────────────────────────────────────────────────────
-TEST_MODE=false
-if [[ "${1:-}" == "--test" ]]; then
-    TEST_MODE=true
-    source "$SCRIPT_DIR/test-config.sh"
+source "$SCRIPT_DIR/regions.sh"
+parse_selection "$@"
+if ((${#EXTRA_ARGS[@]} > 0)); then
+    case "${EXTRA_ARGS[0]}" in
+        -h|--help) sed -n '/^# Usage:/,/^$/p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        *) echo "Error: unknown argument '${EXTRA_ARGS[0]}'."; exit 1 ;;
+    esac
 fi
-
-if $TEST_MODE; then
-    SUFFIX="$TEST_SUFFIX"
-else
-    SUFFIX=""
-fi
+read_lines REGION_IDS regions ids
 
 DEM_DIR="$PROJECT_DIR/datasets/sources/copernicus-dem"
-SMOOTH_DIR="$PROJECT_DIR/datasets/tmp/smoothed-dem${SUFFIX}"
-CONTOUR_DIR="$PROJECT_DIR/datasets/tmp/contours${SUFFIX}"
+SMOOTH_DIR="$PROJECT_DIR/datasets/tmp/smoothed-dem"
+CONTOUR_DIR="$PROJECT_DIR/datasets/tmp/contours"
 
 CONTOUR_INTERVAL=20     # metres between contour lines
 MAJOR_INTERVAL=100      # metres between major (index) contour lines
 SMOOTH_FACTOR=3         # upsample factor (3× = ~10m resolution) for smoother contours
 MAX_PARALLEL=8          # concurrent gdal_contour containers
 
-MBTILES_HOST="$PROJECT_DIR/datasets/tmp/contours${SUFFIX}.mbtiles"
-MBTILES_CONTAINER="/data/datasets/tmp/contours${SUFFIX}.mbtiles"
-
-PMTILES_HOST="$PROJECT_DIR/tiles/squiggly.v1.contours${SUFFIX}.pmtiles"
-PMTILES_CONTAINER="/data/tiles/squiggly.v1.contours${SUFFIX}.pmtiles"
-
 # ── Preflight checks ──────────────────────────────────────────────────────
+# Every selected region needs at least one DEM tile on disk.
 
-if [[ ! -d "$DEM_DIR" ]] || [[ -z "$(ls "$DEM_DIR"/*.tif 2>/dev/null)" ]]; then
-    echo "Error: No .tif files found in $DEM_DIR"
-    echo "Run ./scripts/download-copernicus-dem.sh first."
-    exit 1
-fi
+for region in "${REGION_IDS[@]}"; do
+    read_lines TILES node "$SCRIPT_DIR/regions.ts" tiles --region "$region"
+    found=0
+    for tile in "${TILES[@]}"; do
+        [[ -f "$DEM_DIR/${tile}.tif" ]] && found=$((found + 1))
+    done
+    if ((found == 0)); then
+        echo "Error: none of ${region}'s DEM tiles are in $DEM_DIR"
+        echo "Run ./scripts/download-copernicus-dem.sh --region ${region} first."
+        exit 1
+    fi
+done
 
-# ── Step 1: Generate contours per tile (parallel) ─────────────────────────
-
-mkdir -p "$SMOOTH_DIR" "$CONTOUR_DIR"
-
-echo ""
-echo "════════════════════════════════════════════════════════════════════"
-echo "  Step 1/4 — Smooth & Contour (parallel)"
-echo "════════════════════════════════════════════════════════════════════"
-echo ""
-echo "  Input:       $DEM_DIR"
-echo "  Output:      $CONTOUR_DIR (one GeoJSON per tile)"
-echo "  Interval:    ${CONTOUR_INTERVAL}m"
-echo "  Smoothing:   ${SMOOTH_FACTOR}× upsample with cubic spline"
-echo "  Parallel:    ${MAX_PARALLEL} containers"
-echo ""
-echo "  Each 1°×1° DEM tile is upsampled ${SMOOTH_FACTOR}× with cubic spline"
-echo "  interpolation to produce smoother contour lines, then processed"
-echo "  by gdal_contour."
-echo ""
-
-if $TEST_MODE; then
-    tile_files=("$DEM_DIR/${TEST_TILE}.tif")
-else
-    tile_files=("$DEM_DIR"/*.tif)
-fi
-tile_count=${#tile_files[@]}
+mkdir -p "$SMOOTH_DIR" "$CONTOUR_DIR" "$PROJECT_DIR/tiles"
 
 process_tile() {
     local tif_file="$1"
     local basename
     basename=$(basename "$tif_file" .tif)
     local container_input="/data/datasets/sources/copernicus-dem/${basename}.tif"
-    local container_smoothed="/data/datasets/tmp/smoothed-dem${SUFFIX}/${basename}.tif"
+    local container_smoothed="/data/datasets/tmp/smoothed-dem/${basename}.tif"
     local host_smoothed="${SMOOTH_DIR}/${basename}.tif"
-    local container_output="/data/datasets/tmp/contours${SUFFIX}/${basename}.geojson"
+    local container_output="/data/datasets/tmp/contours/${basename}.geojson"
     local host_output="${CONTOUR_DIR}/${basename}.geojson"
 
-    # Skip if already generated
+    # Skip if already traced, for this region or another one
     if [[ -f "$host_output" ]]; then
         echo "  · $basename (cached)"
         return
@@ -110,106 +91,149 @@ process_tile() {
         fi
     fi
 
-    # Step 2: Generate contours from smoothed DEM
+    # Step 2: Generate contours from smoothed DEM. Written under a temporary
+    # name and moved into place, so an interrupted trace isn't taken as cached.
     if docker compose run --rm -T gdal \
         gdal_contour \
         -i "$CONTOUR_INTERVAL" \
         -a elevation \
         -f GeoJSON \
         "$container_smoothed" \
-        "$container_output" \
+        "${container_output}.partial" \
         2>/dev/null; then
+        mv -f "${host_output}.partial" "$host_output"
         echo "  ✓ $basename"
     else
+        rm -f "${host_output}.partial"
         echo "  ✗ $basename (contour failed)"
     fi
 }
 export -f process_tile
-export CONTOUR_INTERVAL CONTOUR_DIR SMOOTH_DIR SMOOTH_FACTOR SUFFIX
+export CONTOUR_INTERVAL CONTOUR_DIR SMOOTH_DIR
 
-echo "  Processing ${tile_count} tiles..."
-echo ""
+for REGION in "${REGION_IDS[@]}"; do
+    ARCHIVE_NAME="squiggly.v1.contours.${REGION}"
+    MBTILES_HOST="$PROJECT_DIR/datasets/tmp/${REGION}-contours.mbtiles"
+    MBTILES_CONTAINER="/data/datasets/tmp/${REGION}-contours.mbtiles"
+    PMTILES_HOST="$PROJECT_DIR/tiles/${ARCHIVE_NAME}.pmtiles"
+    PMTILES_CONTAINER="/data/tiles/${ARCHIVE_NAME}.pmtiles"
 
-printf '%s\n' "${tile_files[@]}" | xargs -P "$MAX_PARALLEL" -I {} bash -c 'process_tile "$@"' _ {}
+    # The region's DEM tiles on disk; open-ocean cells have none.
+    read_lines TILES node "$SCRIPT_DIR/regions.ts" tiles --region "$REGION"
+    tile_files=()
+    for tile in "${TILES[@]}"; do
+        [[ -f "$DEM_DIR/${tile}.tif" ]] && tile_files+=("$DEM_DIR/${tile}.tif")
+    done
 
-geojson_count=$(ls "$CONTOUR_DIR"/*.geojson 2>/dev/null | wc -l | tr -d ' ')
-echo ""
-echo "  Generated ${geojson_count} GeoJSON files."
+    echo ""
+    echo "####################################################################"
+    echo "  Region: ${REGION} → tiles/${ARCHIVE_NAME}.pmtiles"
+    echo "####################################################################"
 
-# ── Step 2: Merge into vector tiles with tippecanoe ──────────────────────
+    # ── Step 1: Generate contours per tile (parallel) ─────────────────────
 
-echo ""
-echo "════════════════════════════════════════════════════════════════════"
-echo "  Step 2/4 — Vector Tile Generation (tippecanoe)"
-echo "════════════════════════════════════════════════════════════════════"
-echo ""
-echo "  Input:  ${geojson_count} GeoJSON files"
-echo "  Output: $MBTILES_HOST"
-echo ""
-echo "  tippecanoe reads all contour GeoJSON files, simplifies"
-echo "  geometries per zoom level, and builds a vector tile pyramid."
-echo "  Lines are tagged with an elevation attribute."
-echo ""
+    echo ""
+    echo "════════════════════════════════════════════════════════════════════"
+    echo "  Step 1/3 — Smooth & Contour (parallel)"
+    echo "════════════════════════════════════════════════════════════════════"
+    echo ""
+    echo "  Input:       ${#tile_files[@]} DEM tiles in ${REGION}'s rectangles"
+    echo "  Output:      $CONTOUR_DIR (one GeoJSON per tile, shared by every region)"
+    echo "  Interval:    ${CONTOUR_INTERVAL}m"
+    echo "  Smoothing:   ${SMOOTH_FACTOR}× upsample with cubic spline"
+    echo "  Parallel:    ${MAX_PARALLEL} containers"
+    echo ""
+    echo "  Each 1°×1° DEM tile is upsampled ${SMOOTH_FACTOR}× with cubic spline"
+    echo "  interpolation to produce smoother contour lines, then processed"
+    echo "  by gdal_contour. Tiles traced before are reused."
+    echo ""
 
-rm -f "$MBTILES_HOST"
+    printf '%s\n' "${tile_files[@]}" | xargs -P "$MAX_PARALLEL" -I {} bash -c 'process_tile "$@"' _ {}
 
-docker compose run --rm tippecanoe \
-    sh -c 'tippecanoe \
-    -o '"$MBTILES_CONTAINER"' \
-    --name="contours" \
-    --layer="contours" \
-    --attribution="© Copernicus DEM" \
-    --minimum-zoom=8 \
-    --maximum-zoom=14 \
-    --simplification=4 \
-    --detect-shared-borders \
-    --no-feature-limit \
-    --no-tile-size-limit \
-    --force \
-    /data/datasets/tmp/contours'"${SUFFIX}"'/*.geojson'
+    # The region's traced tiles, as container paths for tippecanoe
+    geojson_files=()
+    for tif in "${tile_files[@]}"; do
+        base="$(basename "$tif" .tif)"
+        [[ -f "$CONTOUR_DIR/${base}.geojson" ]] && geojson_files+=("/data/datasets/tmp/contours/${base}.geojson")
+    done
+    echo ""
+    echo "  ${#geojson_files[@]} of ${#tile_files[@]} tiles traced."
+    if ((${#geojson_files[@]} == 0)); then
+        echo "Error: no contours were traced for ${REGION}."
+        exit 1
+    fi
 
-echo ""
-echo "  MBTiles written: $MBTILES_HOST"
-echo "  Size: $(du -h "$MBTILES_HOST" | cut -f1)"
+    # ── Step 2: Vector tiles with tippecanoe ──────────────────────────────
 
-# ── Step 3: Convert to PMTiles ────────────────────────────────────────────
+    echo ""
+    echo "════════════════════════════════════════════════════════════════════"
+    echo "  Step 2/3 — Vector Tile Generation (tippecanoe)"
+    echo "════════════════════════════════════════════════════════════════════"
+    echo ""
+    echo "  Input:  ${#geojson_files[@]} GeoJSON files"
+    echo "  Output: $MBTILES_HOST"
+    echo ""
+    echo "  tippecanoe reads the region's contour GeoJSON files, simplifies"
+    echo "  geometries per zoom level, and builds a vector tile pyramid."
+    echo "  Lines are tagged with an elevation attribute."
+    echo ""
 
-echo ""
-echo "════════════════════════════════════════════════════════════════════"
-echo "  Step 3/4 — Convert to PMTiles"
-echo "════════════════════════════════════════════════════════════════════"
-echo ""
+    rm -f "$MBTILES_HOST"
 
-docker compose run --rm pmtiles \
-    convert "$MBTILES_CONTAINER" "$PMTILES_CONTAINER"
+    docker compose run --rm tippecanoe tippecanoe \
+        -o "$MBTILES_CONTAINER" \
+        --name="$ARCHIVE_NAME" \
+        --layer="contours" \
+        --attribution="© Copernicus DEM" \
+        --minimum-zoom=8 \
+        --maximum-zoom=14 \
+        --simplification=4 \
+        --detect-shared-borders \
+        --no-feature-limit \
+        --no-tile-size-limit \
+        --force \
+        "${geojson_files[@]}"
 
-echo ""
-echo "  PMTiles written: $PMTILES_HOST"
-echo "  Size: $(du -h "$PMTILES_HOST" | cut -f1)"
+    echo ""
+    echo "  MBTiles written: $MBTILES_HOST"
+    echo "  Size: $(du -h "$MBTILES_HOST" | cut -f1)"
 
-# ── Step 4: Clean up smoothed DEM tiles ───────────────────────────────────
+    # ── Step 3: Convert to PMTiles ────────────────────────────────────────
 
-echo ""
-echo "════════════════════════════════════════════════════════════════════"
-echo "  Step 4/4 — Cleanup"
-echo "════════════════════════════════════════════════════════════════════"
-echo ""
+    echo ""
+    echo "════════════════════════════════════════════════════════════════════"
+    echo "  Step 3/3 — Convert to PMTiles"
+    echo "════════════════════════════════════════════════════════════════════"
+    echo ""
+
+    docker compose run --rm pmtiles \
+        convert "$MBTILES_CONTAINER" "$PMTILES_CONTAINER"
+
+    echo ""
+    echo "  PMTiles written: $PMTILES_HOST"
+    echo "  Size: $(du -h "$PMTILES_HOST" | cut -f1)"
+done
+
+# ── Cleanup: smoothed DEM tiles ──────────────────────────────────────────
+# They're large (about 50 MB each) and only feed tracing, whose output is kept.
 
 rm -rf "$SMOOTH_DIR"
+echo ""
 echo "  Removed smoothed DEM tiles ($SMOOTH_DIR)"
 
 # ── Summary ───────────────────────────────────────────────────────────────
 
 echo ""
 echo "════════════════════════════════════════════════════════════════════"
-echo "  Done"
+echo "  Done: ${REGION_IDS[*]}"
 echo "════════════════════════════════════════════════════════════════════"
 echo ""
-echo "  Restart Martin to pick up the new tile source:"
-echo "    docker compose restart martin"
+for region in "${REGION_IDS[@]}"; do
+    echo "  tiles/squiggly.v1.contours.${region}.pmtiles"
+done
 echo ""
-echo "  Contour tiles served at:"
-echo "    http://localhost:3000/squiggly.v1.contours${SUFFIX}/{z}/{x}/{y}"
+echo "  Restart Martin to pick up the new tile sources:"
+echo "    docker compose restart martin"
 echo ""
 echo "  Contour properties:"
 echo "    elevation  — height in metres"

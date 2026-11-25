@@ -123,7 +123,7 @@ Groups 1–9 change only local files, the local sandbox and the repo. Group 10 t
 
 ## 5. Contours per region
 
-- [ ] 5.1 Make `generate-contours.sh` build each selected region:
+- [x] 5.1 Make `generate-contours.sh` build each selected region:
   - trace only the region's DEM tiles, caching the traced GeoJSON per DEM tile in a shared `datasets/tmp/contours/`, so every region containing a tile reuses it;
   - give tippecanoe exactly the region's tiles' GeoJSON;
   - write `datasets/tmp/<region>-contours.mbtiles` and `tiles/squiggly.v1.contours.<region>.pmtiles`, named `squiggly.v1.contours.<region>`, with `© Copernicus DEM`;
@@ -133,7 +133,7 @@ Groups 1–9 change only local files, the local sandbox and the repo. Group 10 t
   - with the whole DEM on disk, `--region test-kosciuszko` traces only S37/E148;
   - `--test` then reports S37/E148 as cached and traces the two Bright tiles;
   - `pmtiles show` gives each archive's name and attribution, and `test-bright`'s spans 38–36°S.
-- [ ] 5.2 Update the docs: `docs/GENERATION.md`'s contour section (per region, the shared cache, clearing it after a parameter change) and `scripts/SCRIPTS.md`. Verify every wikilink resolves.
+- [x] 5.2 Update the docs: `docs/GENERATION.md`'s contour section (per region, the shared cache, clearing it after a parameter change) and `scripts/SCRIPTS.md`. Verify every wikilink resolves.
 
 ## 6. Test base map and the end of test-config.sh
 

@@ -18,16 +18,15 @@ This directory holds the raw data sources used to build tiles for the tiling ser
 | `sources/copernicus-dem/*.tif` | 868 Copernicus GLO-30 DEM tiles at 30 m resolution (AWS S3), ~27 GB |
 | `sources/<region>-terrain.vrt` | Virtual raster index over a region's DEM tiles, read by the terrain pipeline (built by `build-vrts.sh`): `australia-terrain.vrt`, `test-bright-terrain.vrt`, `test-kosciuszko-terrain.vrt` |
 | `tmp/smoothed-dem/*.tif` | Smoothed DEM tiles for contour tracing, deleted when the run finishes |
-| `tmp/contours/*.geojson` | Intermediate contour line files (one per DEM tile) |
-| `tmp/contours.mbtiles` | Intermediate contour vector tiles |
+| `tmp/contours/*.geojson` | Traced contour lines, one file per DEM tile, shared by every region containing it. Delete a tile's file to retrace it |
+| `tmp/<region>-contours.mbtiles` | A region's intermediate contour vector tiles |
 | `tmp/<region>-dem-clean.tif` | A region's DEM merged into one GeoTIFF over its box, for terrain; ~24 GB for `australia` |
 | `tmp/<region>-terrain.mbtiles` | A region's intermediate RGB-encoded terrain tiles; ~49 GB for `australia` |
 | `tmp/pmtiles*` | `pmtiles convert`'s temp file while terrain converts, about the MBTiles' size |
 | `tmp/previous/` | The last terrain archive, kept for rollback before a full build |
 
 `--test` builds the test regions' own copies (`tmp/test-bright-terrain.mbtiles`,
-…), and contours' `-test` copies (`tmp/contours-test/`) until contours move to
-the test regions too.
+`tmp/test-kosciuszko-contours.mbtiles`, …).
 
 ## Adding a new data source
 

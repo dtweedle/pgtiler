@@ -14,7 +14,7 @@ Newer tooling is TypeScript, run with plain `node` (25 or later, which strips ty
 | `build-vrts.sh` | Builds `datasets/sources/<region>-terrain.vrt` for each selected region, over the DEM tiles on disk inside its rectangles; the terrain pipeline reads it. Contours read the GeoTIFFs directly |
 | `regions.sh` | Sourced by the per-region scripts, not run directly: parses `--region <id>` / `--test`, calls `regions.ts`, and installs the scripts package on first use |
 | `generate-osm-tiles.sh` | Runs Planetiler to convert OSM data into OpenMapTiles vector tiles → `squiggly.v1.base.pmtiles` |
-| `generate-contours.sh` | Smooths each DEM tile with a cubic-spline resample, generates 20m contour lines (parallel), builds vector tiles with tippecanoe → `squiggly.v1.contours.pmtiles` |
+| `generate-contours.sh` | For each selected region (`--region <id>`, `--test`, or every production region): smooths each of its DEM tiles with a cubic-spline resample, traces 20 m contour lines (parallel), and cuts the region's lines into vector tiles with tippecanoe → `squiggly.v1.contours.<region>.pmtiles`. Traced lines are cached per DEM tile in `datasets/tmp/contours/`, shared by every region; delete a tile's GeoJSON there to retrace it after changing a parameter |
 | `generate-terrain-tiles.sh` | For each selected region (`--region <id>`, `--test`, or every production region): merges its VRT over the region's box on the DEM's pixel grid to a clean GeoTIFF, encodes RGB terrain tiles (terrarium) with rio-rgbify, sets name/attribution/bounds, converts with its temp file in `datasets/tmp/` → `squiggly.v1.terrain.<region>.pmtiles`. `RGBIFY_WORKERS=N` sets the worker count (default: Docker's CPUs). The conversion takes hours at full scale: see [GENERATION.md](../docs/GENERATION.md#problem-1--no-index-on-the-tiles-table) |
 | `check-terrain.ts` | `node scripts/check-terrain.ts --region <id>` (or a path). Checks a region's terrain MBTiles, read-only, before conversion/upload: metadata, coverage per zoom, decoded heights at the region's spot heights and sea points from `regions.yaml`, 256 m-boundary spike scan. `--at LAT,LON` adds a point, `--sample N` scans more tiles. Exits 1 if anything is flagged. Needs only node |
 | `terrain-extent.ts` | Used by `generate-terrain-tiles.sh`: reads a VRT's `gdalinfo -json` and prints the region's box snapped onto the DEM's pixel grid, for `gdalwarp -te`/`-tr` |
@@ -51,7 +51,7 @@ the above and run `./scripts/sandbox.sh`.
 
 ## Test mode
 
-All generation scripts accept `--test`. The DEM download, VRTs and terrain build the two test regions from `regions.yaml` (`test-bright`, `test-kosciuszko`: three DEM tiles), with outputs named after them (e.g. `squiggly.v1.terrain.test-bright.pmtiles`); the DEM download fetches just those tiles, so test mode doesn't need the full download. Contours and the base map still process the single Bright tile from `test-config.sh`, suffixed `-test`, until they move to the test regions too.
+All generation scripts accept `--test`. The DEM download, VRTs, terrain and contours build the two test regions from `regions.yaml` (`test-bright`, `test-kosciuszko`: three DEM tiles), with outputs named after them (e.g. `squiggly.v1.terrain.test-bright.pmtiles`); the DEM download fetches just those tiles, so test mode doesn't need the full download. The base map still clips to the single Bright tile from `test-config.sh`, as `squiggly.v1.base-test`, until it moves to the test regions too.
 
 ```bash
 ./scripts/download-copernicus-dem.sh --test   # only needed if the full DEM isn't downloaded

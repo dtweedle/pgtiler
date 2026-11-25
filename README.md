@@ -80,7 +80,7 @@ pgtiler/
 │   └── tippecanoe.Dockerfile            # Custom tippecanoe build
 ├── tiles/                               # Final tile archives served by Martin — gitignored
 │   ├── squiggly.v1.base.pmtiles         # OSM base map vector tiles
-│   ├── squiggly.v1.contours.pmtiles     # Vector contour lines
+│   ├── squiggly.v1.contours.<region>.pmtiles # Vector contour lines per region
 │   └── squiggly.v1.terrain.<region>.pmtiles  # RGB-encoded terrain per region (hillshade)
 ├── build/                               # Generated style sets (generate-styles.ts) — gitignored
 ├── styles/                              # Style templates; generate-styles.ts makes the served styles

@@ -134,7 +134,7 @@ Martin auto-serves any `.pmtiles` or `.mbtiles` file in `tiles/`. The filename (
 
 **Tile sources:**
 - `squiggly.v1.base` — OSM base map vector tiles (OpenMapTiles schema)
-- `squiggly.v1.contours` — vector contour lines (20m interval, `elevation` attribute)
+- `squiggly.v1.contours.<region>` — vector contour lines per region (20m interval, `elevation` attribute). `squiggly.v1.contours` is the single pre-regions archive, still served while clients move off it
 - `squiggly.v1.terrain.<region>` — RGB-encoded DEM per region (terrarium encoding, for hillshade), e.g. `squiggly.v1.terrain.test-bright`. `squiggly.v1.terrain` is the single pre-regions archive, still served while clients move off it
 
 **VRT files (built by `build-vrts.sh`):**
@@ -142,7 +142,7 @@ Martin auto-serves any `.pmtiles` or `.mbtiles` file in `tiles/`. The filename (
 
 **Processing pipelines (all Dockerised):**
 - OSM: `Geofabrik .osm.pbf → Planetiler → .pmtiles`
-- Contours: `Copernicus DEM .tif → gdalwarp (smooth) → gdal_contour (parallel) → GeoJSON → tippecanoe → .mbtiles → pmtiles → .pmtiles`
+- Contours, per region: `the region's DEM .tifs → gdalwarp (smooth) → gdal_contour (parallel; GeoJSON cached per DEM tile, shared by regions) → tippecanoe → .mbtiles → pmtiles → squiggly.v1.contours.<region>.pmtiles`
 - Terrain, per region: `Copernicus DEM .tif → <region>-terrain.vrt → gdalwarp (merge over the region's box, on the DEM's pixel grid) → rio-rgbify (terrarium) → .mbtiles → pmtiles → squiggly.v1.terrain.<region>.pmtiles`
 
 **Production serving (`worker/`):** a Cloudflare Worker reads the PMTiles archives out of R2 and serves `/{archive}.json` (TileJSON) and `/{archive}/{version}/{z}/{x}/{y}.{ext}` (one response per tile). Do **not** point clients at the raw `.pmtiles` objects over `pmtiles://` — the archives are 1.3 GB to ~50 GB (full-Australia terrain), far over Cloudflare's 512 MB cacheable-object limit, so every Range request misses to R2 and an oversized-object miss can be filled by fetching the whole file.
