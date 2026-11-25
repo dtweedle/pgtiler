@@ -205,7 +205,7 @@ Groups 1–9 change only local files, the local sandbox and the repo. Group 10 t
 
 ## 10. Release (each task needs the user's go-ahead)
 
-- [ ] 10.1 Produce `australia`'s archives by reusing the live ones (decided 2026-11-25), not rebuilding: copy `tiles/squiggly.v1.terrain.pmtiles` and `tiles/squiggly.v1.contours.pmtiles` to `squiggly.v1.terrain.australia.pmtiles` and `squiggly.v1.contours.australia.pmtiles`, and set each one's metadata `name` to match with `pmtiles edit`. Its tiles are what production serves today; the terrain passed `check-terrain` in October. The per-region build at full scale is first exercised by the next real rebuild. Verify:
+- [x] 10.1 Produce `australia`'s archives by reusing the live ones (decided 2026-11-25), not rebuilding: copy `tiles/squiggly.v1.terrain.pmtiles` and `tiles/squiggly.v1.contours.pmtiles` to `squiggly.v1.terrain.australia.pmtiles` and `squiggly.v1.contours.australia.pmtiles`, and set each one's metadata `name` to match with `pmtiles edit`. Its tiles are what production serves today; the terrain passed `check-terrain` in October. The per-region build at full scale is first exercised by the next real rebuild. Verify:
   - `pmtiles show` gives the new names, with the attribution, bounds and zoom range unchanged;
   - a sample of tiles at several zooms is byte-identical between each original and its copy;
   - the terrain bounds are 112–154°E, 10–44°S.
