@@ -209,8 +209,8 @@ Groups 1–9 change only local files, the local sandbox and the repo. Group 10 t
   - `pmtiles show` gives the new names, with the attribution, bounds and zoom range unchanged;
   - a sample of tiles at several zooms is byte-identical between each original and its copy;
   - the terrain bounds are 112–154°E, 10–44°S.
-- [ ] 10.2 Upload them with `./scripts/upload-tiles.sh production`, next to the old archives. Verify with `rclone lsf` that the new objects are present and the old ones unchanged in size and ETag.
-- [ ] 10.3 Deploy the production worker with the generated allowlist, after recording its current version for rollback. Don't deploy dev yet (decided 2026-11-25): the published style points at `maps.tweed.nz`, so dev gains nothing, and dev.tweed.nz is what users' maps load. It's deployed with the dev switch. Verify on `maps.tweed.nz`:
+- [x] 10.2 Upload them with `./scripts/upload-tiles.sh production`, next to the old archives. Verify with `rclone lsf` that the new objects are present and the old ones unchanged in size and ETag.
+- [x] 10.3 Deploy the production worker with the generated allowlist, after recording its current version for rollback. Don't deploy dev yet (decided 2026-11-25): the published style points at `maps.tweed.nz`, so dev gains nothing, and dev.tweed.nz is what users' maps load. It's deployed with the dev switch. Verify on `maps.tweed.nz`:
   - the old archives' TileJSON and a sample of their tiles are byte-identical to before, as in the 2026-11-24 comparison;
   - the new archives' TileJSON answers;
   - dev.tweed.nz is unchanged.
