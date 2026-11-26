@@ -55,7 +55,7 @@ Starts once `global-basemap` is live. Groups 1–4 are local; group 5 touches pr
   - **Everest:** 1.63 MB / 322 KB / 60 KB / 11 KB.
   - **Mount Buffalo,** from Australia's live archive, for comparison: 1.10 MB / 198 KB / 35 KB / 4 KB.
 
-  The Himalayan z8 tiles are fetched but not drawn: the fade starts at z9 and the contour layers have no `minzoom`. Recorded in GENERATION.
+  The Himalayan z8 tiles were fetched but not drawn, since the fade starts at z9. The user approved giving `contours-line` `minzoom: 9` before release. MapLibre now loads no contour tiles at z8.5 over Bir and four at z9.5; the spec delta has a scenario for it.
 
 ## 4. Inspect locally
 
@@ -92,3 +92,4 @@ Starts once `global-basemap` is live. Groups 1–4 are local; group 5 touches pr
 
 - Archive the change after the release, and repoint any links into it.
 - If Himalayan contour tiles prove too heavy, build-time zoom limits for minor lines become a follow-up change.
+- Fix the contour breaks at whole-degree DEM tile edges (GENERATION's known gap 6) as its own change, then rebuild every region's contours. The user chose to release first (2026-11-26).

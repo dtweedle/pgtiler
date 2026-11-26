@@ -404,8 +404,8 @@ Output attributes are `elevation` (metres) and `ID` (a gdal_contour serial).
 > `["==", ["%", ["get", "elevation"], 100], 0]`.
 
 The archives carry every 20 m line from z8, and the style decides what's drawn.
-Since `add-nz-himalaya-regions`, `contours-line` fades the 100 m index lines in
-from z9 to z10 and the minor lines from z11 to z12, so 5,000 m of Himalayan
+Since `add-nz-himalaya-regions`, `contours-line` starts at z9 and fades the
+100 m index lines in from z9 to z10 and the minor lines from z11 to z12, so 5,000 m of Himalayan
 relief stays legible at low zoom without a coarser interval. If the low-zoom
 tiles prove too heavy to serve, minimum zooms per line at build time are the
 follow-up.
@@ -785,10 +785,11 @@ Australia's live archive for comparison:
 | Mount Buffalo | 1.10 MB | 198 KB | 35 KB | 4 KB |
 
 The Himalaya's heaviest tiles are about 1.5 times Australia's, at z8, where
-the style draws no contours at all (the fade starts at z9). MapLibre still
-fetches them, because the contour layers have no minimum zoom: a z8 view over
-the Himalaya downloads several of these tiles and draws none. Giving the
-contour layers `minzoom: 9` would avoid that without a rebuild.
+the style draws no contours at all (the fade starts at z9). Until 2026-11-26
+MapLibre fetched them anyway, because the contour layers had no minimum zoom.
+They now have `minzoom: 9`, so below z9 the contour sources load nothing:
+checked over Bir, no contour tiles at z8.5 and four at z9.5. The archives still
+hold z8, unused by the published style.
 
 ---
 
