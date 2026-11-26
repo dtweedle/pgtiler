@@ -14,16 +14,20 @@ Groups 1–3 are local. Group 4 touches production, and each of its steps waits 
 
 ## 2. Build
 
-- [ ] 2.1 Download the new DEM tiles with `./scripts/download-copernicus-dem.sh --region himalaya-karakoram`. Rebuild terrain with `generate-terrain-tiles.sh --region himalaya-karakoram`, and check it with `check-terrain.ts --sample 40`. Verify:
+- [x] 2.1 Download the new DEM tiles with `./scripts/download-copernicus-dem.sh --region himalaya-karakoram`. Rebuild terrain with `generate-terrain-tiles.sh --region himalaya-karakoram`, and check it with `check-terrain.ts --sample 40`. Verify:
   - the bounds are 69–96°E, 26–37°N;
   - the existing summits read as before.
 
   Record the time and size.
-- [ ] 2.2 Rebuild contours with `generate-contours.sh --region himalaya-karakoram`. Verify the archive's name and attribution, and record the time and size.
+
+  Done 2026-11-27. All 33 new tiles were downloaded, in 1.5 min. Terrain took 1 h 52 min and is 12.0 GB, bounds 68.999861,26.000139 to 95.999861,37.000139, z0–12. The check found every summit as before (Everest and Namcha Barwa low, as always) and no spikes. Tiles outside the new rectangle match the live ones to within 1/256 m.
+- [x] 2.2 Rebuild contours with `generate-contours.sh --region himalaya-karakoram`. Verify the archive's name and attribution, and record the time and size.
+
+  Done: 39 min, 3.57 GB, 365,138 tiles, with name `squiggly.v1.contours.himalaya-karakoram` and `© Copernicus DEM`. Tiles at Bir, Everest and the 74–75°E strip are byte-identical to the live archive's.
 
 ## 3. Inspect
 
-- [ ] 3.1 Render the generated production style locally, with the rebuilt archives from Martin and the live base map. Views:
+- [x] 3.1 Render the generated production style locally, with the rebuilt archives from Martin and the live base map. Views:
   - the whole hole at z5, one shape with no seam;
   - Islamabad and the Margalla hills at z11;
   - the Sulaiman range at z10;
@@ -31,6 +35,14 @@ Groups 1–3 are local. Group 4 touches production, and each of its steps waits 
   - Bir at z12, unchanged.
 
   Verify each, and add the measurements to `docs/GENERATION.md`.
+
+  Done, with no console errors. The renders show:
+  - one hole, with no seam at 74°E;
+  - hillshade and contours over the Margalla Hills above Islamabad, and over Takht-e-Sulaiman;
+  - hillshade stopping on the dashed edge at 69°E by Zhob;
+  - Bir unchanged.
+
+  GENERATION records the rebuild.
 
 ## 4. Release (each step needs the user's go-ahead)
 

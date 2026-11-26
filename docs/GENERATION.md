@@ -791,6 +791,21 @@ They now have `minzoom: 9`, so below z9 the contour sources load nothing:
 checked over Bir, no contour tiles at z8.5 and four at z9.5. The archives still
 hold z8, unused by the published style.
 
+**Extended to Pakistan's Punjab, 2026-11-27** (OpenSpec change
+`extend-himalaya-to-punjab`). A seventh rectangle took the region from 93 DEM
+tiles to 126, and its box from 253 cells to 297. Rebuilt from scratch except for
+the 93 tiles' cached contour traces:
+
+| | Before | After |
+|---|---|---|
+| Terrain | 71 min, 8.7 GB, 38,924 z12 tiles | 1 h 52 min, 12.0 GB, 45,584 z12 tiles |
+| Contours | 41 min, 3.24 GB | 39 min, 3.57 GB, 365,138 tiles |
+
+Tiles outside the new rectangle came out the same. Contour tiles at Bir,
+Everest and the 74–75°E strip are byte-identical to the previous build. Terrain
+tiles differ in at most two pixels per tile, by less than 1/256 m, the
+encoding's step. Every summit decodes as before.
+
 ---
 
 ## Test mode
