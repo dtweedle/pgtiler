@@ -25,21 +25,21 @@ updated: 2026-11-26
 > region is an edit to that file plus a build, not a script change.
 
 > [!info] Live on `maps.tweed.nz` since 2026-11-25
-> - **Archives:** `squiggly.v1.terrain.australia` and `squiggly.v1.contours.australia`.
->   They're the pre-regions archives copied and renamed, with byte-identical tiles,
->   rather than a rebuild; the per-region build at full scale is first exercised
->   by the next real rebuild.
+> - **Regions:** `australia` since 2026-11-25; `new-zealand` and
+>   `himalaya-karakoram` since 2026-11-26 (OpenSpec change `add-nz-himalaya-regions`),
+>   the first built at full scale by the per-region pipeline. See [[#The regions]].
+> - **Archives:** `squiggly.v1.terrain.<region>` and `squiggly.v1.contours.<region>`.
+>   Australia's are the pre-regions archives copied and renamed, with
+>   byte-identical tiles, rather than a rebuild.
 > - **Style:** the published `styles/squiggly-outdoor.json` is the generated one,
 >   with the mask, coverage file and sprite.
 > - **Old names:** `squiggly.v1.terrain` and `squiggly.v1.contours` are still
 >   served (`still_served`) for clients with their own styles.
 > - **dev.tweed.nz** is unchanged until the dev switch.
-> - **Being added:** `new-zealand` and `himalaya-karakoram` are in `regions.yaml`
->   and built locally, but not yet uploaded or published (OpenSpec change
->   `add-nz-himalaya-regions`). See [[#The regions]].
 >
-> The previous style is kept in
-> `openspec/changes/archive/2026-11-25-regional-terrain/rollback/` with the command to restore it.
+> Each release keeps the style it replaced, with the command to restore it, in its
+> change's `rollback/`: most recently
+> `openspec/changes/add-nz-himalaya-regions/rollback/`.
 
 ---
 
@@ -85,8 +85,8 @@ The full reasoning, including the options rejected, is in
 | Region | Rectangles | DEM tiles | Status |
 |---|---|---|---|
 | `australia` | one box, 112–154°E, 44–10°S | 1,428 cells | live since 2026-11-25 |
-| `new-zealand` | one box, 166–179°E, 48–34°S | 182 cells, 65 with data | built, not yet published |
-| `himalaya-karakoram` | six, 73–96°E, 26–37°N | 93 | built, not yet published |
+| `new-zealand` | one box, 166–179°E, 48–34°S | 182 cells, 65 with data | live since 2026-11-26 |
+| `himalaya-karakoram` | six, 73–96°E, 26–37°N | 93 | live since 2026-11-26 |
 
 **`new-zealand`** is one box holding both main islands and Stewart Island. Most of
 it is sea, which encodes as 0 m like any ocean. The Chathams, at 176°W, are left

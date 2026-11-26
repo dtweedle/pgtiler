@@ -78,15 +78,34 @@ Starts once `global-basemap` is live. Groups 1–4 are local; group 5 touches pr
 
 ## 5. Release (deploy and publish each need the user's go-ahead)
 
-- [ ] 5.1 Upload with `./scripts/upload-tiles.sh production --dry-run`, then for real. Verify only the four new archives are sent, and the bucket's other objects and version codes are unchanged.
-- [ ] 5.2 Deploy the production worker. Verify:
+- [x] 5.1 Upload with `./scripts/upload-tiles.sh production --dry-run`, then for real. Verify only the four new archives are sent, and the bucket's other objects and version codes are unchanged.
+
+  Done 2026-11-26, with the user's go-ahead. The bucket gained exactly the four archives, each the same byte size as the local file. Every other object's size and time, and every live archive's version code, are unchanged. The Australia archives were skipped as identical.
+- [x] 5.2 Deploy the production worker. Verify:
   - the four new archives' TileJSON answers on maps.tweed.nz;
   - the existing archives' TileJSON and sampled tiles are identical to before;
   - dev.tweed.nz is unchanged.
-- [ ] 5.3 Save the published style to this change's `rollback/`, then publish with `./scripts/upload-style.sh production`. Verify with a headless render of the live style:
+
+  Done: version `0b548b6c` (kept for rollback) replaced by `ac494472`, the same code with the four names added to the allowlist.
+  - The four TileJSONs answer.
+  - Tiles at Bir (z12) and Queenstown (z11, z12) match the local archives byte for byte.
+  - Every other archive's TileJSON and sampled tiles hash the same as before, and so does everything dev.tweed.nz serves.
+- [x] 5.3 Save the published style to this change's `rollback/`, then publish with `./scripts/upload-style.sh production`. Verify with a headless render of the live style:
   - hillshade and contours at Bir and Queenstown;
   - three holes in the mask;
   - the contour fade at z10 and z12.
+
+  Done: the previous style and coverage file are in `rollback/`, with how to restore them and the previous worker. The published style:
+  - adds four sources and six layers;
+  - changes only Australia's contour line layer (the fade and `minzoom: 9`);
+  - comes with a coverage file of three holes.
+
+  Headless renders of the live style show:
+  - index lines only at Bir at z10, and every line, labelled, at z12;
+  - contours and hillshade at Queenstown;
+  - the Himalaya's hole at z5, and Australia's and New Zealand's at z4.6, where no contour tiles load.
+
+  No console errors or failed requests.
 
 ## Workflow follow-up
 
