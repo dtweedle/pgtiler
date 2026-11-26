@@ -47,15 +47,15 @@ describe("regions.ts", () => {
     const r = regions(["tiles", "--region", "test-kosciuszko"]);
     assert.deepEqual(r.lines, ["Copernicus_DSM_COG_10_S37_00_E148_00_DEM"]);
     assert.equal(regions(["tiles", "--region", "australia"]).lines.length, 1428);
-    // Six rectangles, two pairs overlapping by one cell
-    assert.equal(regions(["tiles", "--region", "himalaya-karakoram"]).lines.length, 93);
+    // Seven rectangles; three overlaps share five cells
+    assert.equal(regions(["tiles", "--region", "himalaya-karakoram"]).lines.length, 126);
     assert.equal(regions(["tiles", "--region", "new-zealand"]).lines.length, 182);
   });
 
   it("box prints west south east north", () => {
     assert.deepEqual(regions(["box", "--test"]).lines, ["146 -38 149 -36"]);
     assert.deepEqual(regions(["box", "--region", "test-bright"]).lines, ["146 -38 147 -36"]);
-    assert.deepEqual(regions(["box", "--region", "himalaya-karakoram"]).lines, ["73 26 96 37"]);
+    assert.deepEqual(regions(["box", "--region", "himalaya-karakoram"]).lines, ["69 26 96 37"]);
   });
 
   it("archives prints what an environment's upload sends", () => {

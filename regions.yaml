@@ -53,7 +53,7 @@ regions:
 
   # The main Himalaya-Karakoram range and the paragliding areas around Bir,
   # not the ranges' full extent: one box around the arc would be 253 tiles and
-  # take in the Gangetic plain. 93 tiles in six rectangles (two overlap).
+  # take in the Gangetic plain. 126 tiles in seven rectangles (three overlaps).
   - id: himalaya-karakoram
     name: Himalaya-Karakoram
     rectangles:
@@ -63,6 +63,8 @@ regions:
       - [80, 27, 89, 30]   # Nepal and Sikkim: Pokhara, Kathmandu, Everest
       - [89, 26, 96, 30]   # Bhutan and Arunachal: Namcha Barwa
       - [88, 26, 89, 27]   # Darjeeling (27.04°N) sits on the Nepal rectangle's southern edge
+      - [69, 28, 75, 34]   # Pakistan's Punjab and the Sulaiman range: Islamabad, Peshawar's
+                           # south, Faisalabad, Multan, Bahawalpur (user, 2026-11-26)
     spot_heights:
       - { name: K2, lat: 35.8825, lon: 76.5133, height: 8611 }
       - { name: Nanga Parbat, lat: 35.2375, lon: 74.5892, height: 8126 }

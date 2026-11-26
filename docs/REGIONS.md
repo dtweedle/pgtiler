@@ -68,8 +68,9 @@ The full reasoning, including the options rejected, is in
   1°×1° tiles, so terrain edges have 1° resolution whatever shape is chosen.
   Rectangles are easy to write and review, and trivial to test points against.
 - **Several rectangles, not one box.** Around the Himalaya–Karakoram arc a single
-  bounding box is 253 DEM tiles and takes in the Gangetic plain, against 93 for
-  six rectangles. A polygon would add nothing at 1° resolution.
+  bounding box would be 253 DEM tiles and take in the Gangetic plain, against 93
+  for the six rectangles it was first drawn with. A polygon would add nothing at
+  1° resolution.
 - **Rectangles may overlap,** within a region and between regions. The mask
   merges them before cutting holes; overlapping holes would break it.
 - **Its own archives:** `squiggly.v1.terrain.<id>` and `squiggly.v1.contours.<id>`,
@@ -86,7 +87,7 @@ The full reasoning, including the options rejected, is in
 |---|---|---|---|
 | `australia` | one box, 112–154°E, 44–10°S | 1,428 cells | live since 2026-11-25 |
 | `new-zealand` | one box, 166–179°E, 48–34°S | 182 cells, 65 with data | live since 2026-11-26 |
-| `himalaya-karakoram` | six, 73–96°E, 26–37°N | 93 | live since 2026-11-26 |
+| `himalaya-karakoram` | seven, 69–96°E, 26–37°N | 126 | live since 2026-11-26; the Punjab rectangle is being added |
 
 **`new-zealand`** is one box holding both main islands and Stewart Island. Most of
 it is sea, which encodes as 0 m like any ocean. The Chathams, at 176°W, are left
@@ -95,7 +96,9 @@ out: they'd need a second rectangle across the antimeridian, which is untested.
 **`himalaya-karakoram`** follows the main range and the paragliding areas around
 Bir rather than the ranges' full extent. Missing some terrain at the edges is
 acceptable; showing terrain where there's no base map isn't, and one box around
-the arc would be 253 tiles taking in the Gangetic plain.
+the arc would be 253 tiles taking in the Gangetic plain. The Punjab rectangle
+was added at the user's request, following a square they drew on a map
+(OpenSpec change `extend-himalaya-to-punjab`).
 
 | Rectangle | Covers |
 |---|---|
@@ -105,9 +108,12 @@ the arc would be 253 tiles taking in the Gangetic plain.
 | 80–89°E, 27–30°N | Nepal and Sikkim: Pokhara, Kathmandu, Everest |
 | 89–96°E, 26–30°N | Bhutan and Arunachal: Namcha Barwa |
 | 88–89°E, 26–27°N | Darjeeling (27.04°N), just below the Nepal rectangle's edge |
+| 69–75°E, 28–34°N | Pakistan's Punjab and the Sulaiman range: Islamabad, Faisalabad, Multan, Bahawalpur |
 
-The second and third rectangles share a cell, as do the third and fourth, so
-there are 93 tiles; the mask merges the six into one hole.
+The western Himalaya and Garhwal rectangles share a cell, as do Garhwal and
+Nepal, and the Punjab rectangle overlaps the western Himalaya's west column by
+three cells, so there are 126 tiles. The mask merges the seven into one hole.
+The terrain build's box is 69–96°E, 26–37°N: 297 cells.
 
 > [!note] Two Himalayan summits always read low
 > Copernicus is a surface model filled from other sources where radar couldn't

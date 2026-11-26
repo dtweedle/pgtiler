@@ -1,0 +1,47 @@
+# Tasks
+
+Groups 1–3 are local. Group 4 touches production, and each of its steps waits for the user's go-ahead. dev.tweed.nz is not touched.
+
+## 1. Config
+
+- [x] 1.1 Add `[69, 28, 75, 34]` to `himalaya-karakoram` in `regions.yaml`, with a comment saying what it covers. Verify `node scripts/regions.ts check` passes, `tiles --region himalaya-karakoram` gives 126, and `box` gives 69 26 96 37.
+- [x] 1.2 Update the script tests that count the region's tiles or check its box and its hole's corners. Verify `npm --prefix scripts test` passes.
+
+  Done 2026-11-26: the CLI test expects 126 tiles and box 69 26 96 37. The coverage test checks the hole's 20 corners, with the western Himalaya's 74°E edge now inside it. 103 tests pass.
+- [x] 1.3 Update `docs/REGIONS.md`: the region's rectangle table, tile counts and box. Verify every wikilink resolves.
+
+  Done: REGIONS lists the seventh rectangle and why it was added, along with the overlaps, 126 tiles and the 297-cell box. Every wikilink resolves.
+
+## 2. Build
+
+- [ ] 2.1 Download the new DEM tiles with `./scripts/download-copernicus-dem.sh --region himalaya-karakoram`. Rebuild terrain with `generate-terrain-tiles.sh --region himalaya-karakoram`, and check it with `check-terrain.ts --sample 40`. Verify:
+  - the bounds are 69–96°E, 26–37°N;
+  - the existing summits read as before.
+
+  Record the time and size.
+- [ ] 2.2 Rebuild contours with `generate-contours.sh --region himalaya-karakoram`. Verify the archive's name and attribution, and record the time and size.
+
+## 3. Inspect
+
+- [ ] 3.1 Render the generated production style locally, with the rebuilt archives from Martin and the live base map. Views:
+  - the whole hole at z5, one shape with no seam;
+  - Islamabad and the Margalla hills at z11;
+  - the Sulaiman range at z10;
+  - the new rectangle's west edge at z9;
+  - Bir at z12, unchanged.
+
+  Verify each, and add the measurements to `docs/GENERATION.md`.
+
+## 4. Release (each step needs the user's go-ahead)
+
+- [ ] 4.1 Upload with `./scripts/upload-tiles.sh production`. Verify:
+  - only the two himalaya-karakoram archives change;
+  - their new version codes serve the rebuilt tiles;
+  - every other archive's version code is unchanged.
+- [ ] 4.2 Save the published style and coverage file to this change's `rollback/`, then publish with `./scripts/upload-style.sh production`. Verify:
+  - only the coverage file differs;
+  - a headless render of the live style shows terrain and contours in the new rectangle, inside the enlarged hole.
+
+## Workflow follow-up
+
+- Archive the change after the release.

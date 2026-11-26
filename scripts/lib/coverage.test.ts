@@ -90,14 +90,15 @@ describe("the production coverage file", () => {
     assert.deepEqual(holes[1] && corners(holes[1]), corners([[166, -48], [179, -48], [179, -34], [166, -34], [166, -48]]));
   });
 
-  it("merges the Himalaya's six rectangles into one hole that traces them", () => {
+  it("merges the Himalaya's seven rectangles into one hole that traces them", () => {
     const [, ...holes] = (file.features[0].geometry as Polygon).coordinates;
     const himalaya = holes[2]!;
-    // Corners from the rectangles' outer edges: Karakoram, western Himalaya,
-    // Garhwal, Nepal, Bhutan, and the Darjeeling cell under Nepal's edge
+    // Corners from the rectangles' outer edges: Punjab, Karakoram, western
+    // Himalaya, Garhwal, Nepal, Bhutan, and the Darjeeling cell under Nepal's
+    // edge. The western Himalaya's west edge at 74°E is inside the Punjab one.
     assert.deepEqual(corners(himalaya), corners([
-      [73, 34], [73, 37], [78, 37], [78, 34], [79, 34], [79, 32], [81, 32], [81, 30], [96, 30],
-      [96, 26], [88, 26], [88, 27], [80, 27], [80, 29], [78, 29], [78, 31], [74, 31], [74, 34], [73, 34],
+      [69, 28], [69, 34], [73, 34], [73, 37], [78, 37], [78, 34], [79, 34], [79, 32], [81, 32], [81, 30],
+      [96, 30], [96, 26], [88, 26], [88, 27], [80, 27], [80, 29], [78, 29], [78, 31], [75, 31], [75, 28], [69, 28],
     ]));
     assertWinding(file.features[0].geometry as Polygon);
   });
