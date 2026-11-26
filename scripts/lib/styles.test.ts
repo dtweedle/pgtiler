@@ -83,11 +83,20 @@ describe("the test set's squiggly-outdoor", () => {
     assert.equal(ids[firstLabel - 1], MASK_EDGE);
   });
 
-  it("fades the mask in from z4 to z5 with the no-coverage pattern", () => {
+  it("draws the mask with the no-coverage pattern at the same opacity at every zoom", () => {
     const fill = style.layers.find((l) => l.id === MASK_FILL) as Record<string, any>;
     assert.equal(fill.paint["fill-pattern"], "no-coverage");
-    assert.deepEqual(fill.paint["fill-opacity"], ["interpolate", ["linear"], ["zoom"], 4, 0, 5, 0.7]);
+    assert.equal(fill.paint["fill-opacity"], 0.7);
     assert.deepEqual(fill.filter, ["==", ["get", "kind"], "mask"]);
+  });
+
+  it("draws the mask and its edge from z0, with no minimum zoom", () => {
+    for (const id of [MASK_FILL, MASK_EDGE]) {
+      const layer = style.layers.find((l) => l.id === id) as Record<string, any>;
+      assert.equal(layer.minzoom, undefined, id);
+    }
+    const edge = style.layers.find((l) => l.id === MASK_EDGE) as Record<string, any>;
+    assert.equal(edge.paint["line-opacity"], 1);
   });
 
   it("draws the edge from the region outlines, not the mask polygon", () => {

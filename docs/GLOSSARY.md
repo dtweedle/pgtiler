@@ -10,7 +10,7 @@ related:
   - "[[SERVING]]"
   - "[[GENERATION]]"
   - "[[REGIONS]]"
-updated: 2026-11-25
+updated: 2026-11-26
 ---
 
 # Glossary
@@ -248,6 +248,6 @@ test points against its region polygons. See [[REGIONS#The coverage file and the
 ### Mask
 
 The "no map here" layer: a translucent pattern over the whole world except the
-regions, drawn below the labels and fading in between z4 and z5, with a dashed
-edge line along each region's boundary. Lives in the style, not in any tiles. See
+regions, drawn below the labels at every zoom, with a dashed edge line along
+each region's boundary. Lives in the style, not in any tiles. See
 [[REGIONS#How the style draws it]].

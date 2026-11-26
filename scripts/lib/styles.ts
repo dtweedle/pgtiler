@@ -94,23 +94,23 @@ const ROLES: Record<string, Role> = {
   "squiggly.v1.contours": "contours",
 };
 
-/** The mask fill and edge line, as inserted below the first label layer. */
+/**
+ * The mask fill and edge line, as inserted below the first label layer. Both
+ * are drawn at every zoom, so the world view shows where the map has detail.
+ */
 export function maskLayers(): StyleLayer[] {
-  const fadeIn = (to: number) => ["interpolate", ["linear"], ["zoom"], 4, 0, 5, to];
   return [
     {
       id: MASK_FILL,
       type: "fill",
       source: COVERAGE_SOURCE,
-      minzoom: 4,
       filter: ["==", ["get", "kind"], "mask"],
-      paint: { "fill-pattern": NO_COVERAGE, "fill-opacity": fadeIn(0.7) },
+      paint: { "fill-pattern": NO_COVERAGE, "fill-opacity": 0.7 },
     },
     {
       id: MASK_EDGE,
       type: "line",
       source: COVERAGE_SOURCE,
-      minzoom: 4,
       // A line layer draws a polygon's rings: each region's outline, and never
       // the mask's world ring, which would run down the antimeridian.
       filter: ["==", ["get", "kind"], "region"],
@@ -118,7 +118,7 @@ export function maskLayers(): StyleLayer[] {
         "line-color": "#5c4a2a",
         "line-width": 2,
         "line-dasharray": [3, 2],
-        "line-opacity": fadeIn(1),
+        "line-opacity": 1,
       },
     },
   ];

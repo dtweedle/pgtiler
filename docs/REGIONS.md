@@ -223,12 +223,18 @@ region features; they're polygons.
 Both layers sit directly below the first label layer, so place names stay sharp
 above the mask while everything else (roads, rivers, land cover, hillshade) is
 under it:
-- **The fill** uses the sprite's `no-coverage` pattern, at opacity 0 at z4 rising
-  to 0.7 at z5. The global view stays clean, and someone who wanders out of a
-  region can still find their way.
+- **The fill** uses the sprite's `no-coverage` pattern at opacity 0.7, at every
+  zoom. Zoomed out, the world view shows where the map has detail. Zoomed in,
+  someone who wanders out of a region can still find their way.
 - **The edge line** is drawn from the region features, never the mask, whose
   world ring would put a line down the antimeridian. Dashed, 2 px, `#5c4a2a`,
-  fading in with the fill.
+  at every zoom.
+
+Until 2026-11-26 both faded in between z4 and z5, to keep the global view
+clean. With three regions on three continents, a world view with no mask looked
+as if the map had detail everywhere, so the fade was dropped (OpenSpec change
+`mask-at-all-zooms`). The spike had already checked the mask at every zoom: it's
+continuous across the antimeridian and between world copies.
 
 The pattern is a placeholder: pale diagonal hatching. Final artwork is still
 open. Whatever replaces it must tile seamlessly at its pixel size; the spike's
