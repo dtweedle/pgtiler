@@ -35,7 +35,12 @@ Groups 1 and 2 are local. Group 3 publishes to production, which waits for the u
 
 ## 3. Release (needs the user's go-ahead)
 
-- [ ] 3.1 Save the published style to this change's `rollback/`, then publish with `./scripts/upload-style.sh production`. Verify with a headless render of the live style that the mask shows at z2, and that the contours and hillshade at Bir are unchanged.
+- [x] 3.1 Save the published style to this change's `rollback/`, then publish with `./scripts/upload-style.sh production`. Verify with a headless render of the live style that the mask shows at z2, and that the contours and hillshade at Bir are unchanged.
+
+  Done 2026-11-26, with the user's go-ahead. The previous style is in `rollback/` with how to restore it. Against it, only the two mask layers changed: the sources and the other 58 layers are identical, and the coverage file and sprite are unchanged. In headless renders of the live style:
+  - at z2, hatching covers the world except the three holes and their edges;
+  - Bir at z12 renders to the same bytes as at the regions release;
+  - there are no console errors.
 
 ## Workflow follow-up
 
