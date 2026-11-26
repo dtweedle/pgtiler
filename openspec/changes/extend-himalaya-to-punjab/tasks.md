@@ -46,13 +46,22 @@ Groups 1–3 are local. Group 4 touches production, and each of its steps waits 
 
 ## 4. Release (each step needs the user's go-ahead)
 
-- [ ] 4.1 Upload with `./scripts/upload-tiles.sh production`. Verify:
+- [x] 4.1 Upload with `./scripts/upload-tiles.sh production`. Verify:
   - only the two himalaya-karakoram archives change;
   - their new version codes serve the rebuilt tiles;
   - every other archive's version code is unchanged.
-- [ ] 4.2 Save the published style and coverage file to this change's `rollback/`, then publish with `./scripts/upload-style.sh production`. Verify:
+
+  Done 2026-11-27, with the user's go-ahead. Only the two himalaya-karakoram objects changed, each now the same size as its local file.
+  - **New version codes:** terrain `2728c9bb2a` (was `f6e34fe15e`), contours `62c0d53233` (was `3932099844`). Both TileJSONs now give bounds from 69°E.
+  - **Rebuilt tiles served:** at Islamabad, Takht-e-Sulaiman and Bir, production's tiles match the local build byte for byte.
+  - **Everything else:** every other archive's version code is unchanged.
+- [x] 4.2 Save the published style and coverage file to this change's `rollback/`, then publish with `./scripts/upload-style.sh production`. Verify:
   - only the coverage file differs;
   - a headless render of the live style shows terrain and contours in the new rectangle, inside the enlarged hole.
+
+  Done: the previous coverage file and style are in `rollback/`.
+  - **Only the coverage file changed:** the published style is byte-identical to the previous one. The live coverage file's Himalaya hole has 20 corners and reaches 69°E.
+  - **Live renders:** one hole from Khost and Peshawar to Bahawalpur, merged with the rest of the region, and hillshade and contours over the Margalla Hills above Islamabad. No console errors.
 
 ## Workflow follow-up
 

@@ -87,7 +87,7 @@ The full reasoning, including the options rejected, is in
 |---|---|---|---|
 | `australia` | one box, 112–154°E, 44–10°S | 1,428 cells | live since 2026-11-25 |
 | `new-zealand` | one box, 166–179°E, 48–34°S | 182 cells, 65 with data | live since 2026-11-26 |
-| `himalaya-karakoram` | seven, 69–96°E, 26–37°N | 126 | live since 2026-11-26; the Punjab rectangle is being added |
+| `himalaya-karakoram` | seven, 69–96°E, 26–37°N | 126 | live since 2026-11-26; the Punjab rectangle since 2026-11-27 |
 
 **`new-zealand`** is one box holding both main islands and Stewart Island. Most of
 it is sea, which encodes as 0 m like any ocean. The Chathams, at 176°W, are left
