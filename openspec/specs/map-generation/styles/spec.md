@@ -89,19 +89,19 @@ Generated styles SHALL NOT set the map's `terrain` or carry a source for it. 3D 
 - **THEN** it has no `terrain` property and no `terrain` source, and still has a hillshade layer per region
 
 ### Requirement: The mask covers everything outside the regions
-Every generated style SHALL draw the coverage file's mask polygon as a `fill-pattern` layer using the `no-coverage` image, translucent so the map beneath stays readable, inserted directly below the first symbol (label) layer, and fading in between z4 and z5. It SHALL draw the region outlines, not the mask polygon, as an edge line.
+Every generated style SHALL draw the coverage file's mask polygon as a `fill-pattern` layer using the `no-coverage` image, translucent so the map beneath stays readable, inserted directly below the first symbol (label) layer, at the same opacity at every zoom. It SHALL draw the region outlines, not the mask polygon, as an edge line, also at every zoom.
 
 #### Scenario: Wandering out of a region
 - **WHEN** the production style is viewed at z8 just outside Australia's rectangle
 - **THEN** the base map shows faintly through the mask pattern, and place names are drawn above the mask
 
 #### Scenario: Global view
-- **WHEN** the production style is viewed at z3
-- **THEN** no mask is drawn
+- **WHEN** the production style is viewed at z3 or below
+- **THEN** the mask is drawn at the same opacity as at z8, with each region a clear hole outlined by its edge line
 
 #### Scenario: No line down the antimeridian
 - **WHEN** the production style is viewed at z2 across 180°
-- **THEN** no edge line is drawn along the antimeridian
+- **THEN** no edge line is drawn along the antimeridian, and the mask pattern is continuous across it
 
 ### Requirement: The mask image ships in the style's sprite
 Every generated style SHALL declare the sprite `{host}/sprites/squiggly`, whose sheets at 1× and 2× contain the `no-coverage` image. Until final artwork exists, the image is a placeholder pattern.
@@ -117,3 +117,18 @@ Before uploading anything, `./scripts/upload-style.sh <environment>` SHALL fetch
 - **GIVEN** the production worker doesn't serve `squiggly.v1.terrain.australia`
 - **WHEN** the operator runs `./scripts/upload-style.sh production`
 - **THEN** it exits non-zero naming `squiggly.v1.terrain.australia`, and the production style, coverage file and sprite are unchanged
+
+### Requirement: Minor contour lines appear later than index lines
+The published style SHALL draw the 100 m index contour lines from a lower zoom than the 20 m minor lines, fading each in over one zoom level: index lines from z9 (full by z10), minor lines from z11 (full by z12). Contour archives keep every 20 m line from z8; only the style decides what shows. The contour line layers SHALL have a minimum zoom of 9, so no contour tiles are fetched where none are drawn.
+
+#### Scenario: Zoomed out over steep terrain
+- **WHEN** the published style is viewed at z10 over a region's contours
+- **THEN** index lines are drawn and minor lines are not
+
+#### Scenario: Zoomed in
+- **WHEN** it is viewed at z12 or closer
+- **THEN** both index and minor lines are drawn, index lines heavier
+
+#### Scenario: Below the fade
+- **WHEN** it is viewed below z9
+- **THEN** no contour tiles are requested

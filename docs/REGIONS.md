@@ -39,7 +39,7 @@ updated: 2026-11-26
 >
 > Each release keeps the style it replaced, with the command to restore it, in its
 > change's `rollback/`: most recently
-> `openspec/changes/add-nz-himalaya-regions/rollback/`.
+> `openspec/changes/archive/2026-11-27-extend-himalaya-to-punjab/rollback/`.
 
 ---
 

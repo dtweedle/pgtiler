@@ -880,7 +880,7 @@ Collected from the walkthrough above, in rough order of how much they matter:
      28.000278°N.
    - So every line stops about one cell, 30 m, short of the edge on each side.
    - It shows from about z13 where lines are dense: obvious on Everest's north
-     face, faint at Mount Hotham. The [[openspec/changes/add-nz-himalaya-regions/inspection/index#A DEM tile edge, z14|inspection report]] has a close-up.
+     face, faint at Mount Hotham. The [[openspec/changes/archive/2026-11-27-add-nz-himalaya-regions/inspection/index#A DEM tile edge, z14|inspection report]] has a close-up.
    - The fix is to trace each tile from the region's VRT, with its grid extended
      by one cell east and south so neighbours share an edge column.
 

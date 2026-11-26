@@ -14,7 +14,6 @@ rclone copyto "$D/coverage.geojson" "$R2_REMOTE:$R2_BUCKET_PRODUCTION/coverage.g
   --s3-no-check-bucket --header-upload "Content-Type: application/geo+json"
 ```
 
-Before the change is archived, `D` is `openspec/changes/extend-himalaya-to-punjab/rollback`.
 
 The rebuilt archives can stay: outside the new rectangle their tiles match the
 earlier build's, and the mask hides the rest. The earlier archives' version codes
