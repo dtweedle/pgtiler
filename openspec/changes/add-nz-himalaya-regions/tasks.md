@@ -44,11 +44,22 @@ Starts once `global-basemap` is live. Groups 1–4 are local; group 5 touches pr
   - **Namcha Barwa 7352 m (7782).** Its whole Copernicus tile, N29 E095, peaks at 7355 m.
 
   The 40-tile spike scans found no jumps over 150 m.
-- [ ] 3.3 Build contours with `./scripts/generate-contours.sh --region new-zealand` and `--region himalaya-karakoram`. Verify `pmtiles show` gives each archive's name and attribution. Record the times and archive sizes, and the sizes of the z8, z10, z12 and z14 tiles at Bir and Everest.
+- [x] 3.3 Build contours with `./scripts/generate-contours.sh --region new-zealand` and `--region himalaya-karakoram`. Verify `pmtiles show` gives each archive's name and attribution. Record the times and archive sizes, and the sizes of the z8, z10, z12 and z14 tiles at Bir and Everest.
+
+  Done 2026-11-26. Both archives carry their name and `© Copernicus DEM`, and cover z8–14.
+  - **new-zealand:** 15 min, 0.79 GB.
+  - **himalaya-karakoram:** 41 min, 3.24 GB.
+
+  Tiles as stored, z8 / z10 / z12 / z14:
+  - **Bir:** 1.63 MB / 292 KB / 30 KB / 6 KB.
+  - **Everest:** 1.63 MB / 322 KB / 60 KB / 11 KB.
+  - **Mount Buffalo,** from Australia's live archive, for comparison: 1.10 MB / 198 KB / 35 KB / 4 KB.
+
+  The Himalayan z8 tiles are fetched but not drawn: the fade starts at z9 and the contour layers have no `minzoom`. Recorded in GENERATION.
 
 ## 4. Inspect locally
 
-- [ ] 4.1 Serve both regions with Martin, and the production style generated for local use, and capture an inspection report in this change's `inspection/`, in the format of the earlier ones. Views:
+- [x] 4.1 Serve both regions with Martin, and the production style generated for local use, and capture an inspection report in this change's `inspection/`, in the format of the earlier ones. Views:
   - both regions' holes in the mask;
   - Bir at z9, z11 and z13, showing hillshade, contours and the contour fade;
   - Everest and the Karakoram;
@@ -56,7 +67,14 @@ Starts once `global-basemap` is live. Groups 1–4 are local; group 5 touches pr
   - a region edge where terrain meets mask.
 
   Verify every view matches what its "correct" line describes, and the images total under 5 MB.
-- [ ] 4.2 Record the measured builds in `docs/GENERATION.md`: times, sizes, contour tile sizes in steep terrain, and any summit readings out of tolerance. Verify every wikilink resolves.
+
+  Done: `inspection/index.md`. It has eleven views, 1.7 MB in all, with no console errors or failed requests, and every view matches its "correct" line. Three findings are recorded in it:
+  - **Faint hillshade under parks and ice.** Base-map styling, left for later by the user.
+  - **A 228–268 m step in the source DEM near Aoraki.**
+  - **Contours break at every whole-degree DEM tile edge.** This is the pipeline's per-tile tracing, so Australia's archive has it too. Its fix is a separate change; see GENERATION's known gaps.
+- [x] 4.2 Record the measured builds in `docs/GENERATION.md`: times, sizes, contour tile sizes in steep terrain, and any summit readings out of tolerance. Verify every wikilink resolves.
+
+  Done: "Building New Zealand and the Himalaya–Karakoram" covers terrain and contours, the tile sizes, and the two low summits. Known gap 6 is the tile-edge breaks. Every wikilink resolves.
 
 ## 5. Release (deploy and publish each need the user's go-ahead)
 

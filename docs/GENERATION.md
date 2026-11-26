@@ -765,6 +765,31 @@ these heights at z12, expected in brackets:
   Copernicus is filled from other sources where radar couldn't see, and the
   highest peaks are where that happens. The check flags both on every build.
 
+Contours, the same evening, 8 tracing containers at a time:
+
+| | `new-zealand` | `himalaya-karakoram` |
+|---|---|---|
+| 1 · Smooth and trace | 1.5 min, GeoJSON 8.2 GB | 6 min, 36 GB (up to 630 MB a tile) |
+| 2 · tippecanoe | 12 min, MBTiles 0.88 GB | 33 min, 3.5 GB |
+| 3 · Convert | 1 min | 2 min |
+| Contour archive | 0.79 GB, 111,929 tiles | 3.24 GB, 288,917 tiles |
+
+The contours in steep terrain, as stored (gzip), with Mount Buffalo's from
+Australia's live archive for comparison:
+
+| Tile at | z8 | z10 | z12 | z14 |
+|---|---|---|---|---|
+| Bir | 1.63 MB | 292 KB | 30 KB | 6 KB |
+| Everest | 1.63 MB | 322 KB | 60 KB | 11 KB |
+| Aoraki | 537 KB | 237 KB | 49 KB | 9 KB |
+| Mount Buffalo | 1.10 MB | 198 KB | 35 KB | 4 KB |
+
+The Himalaya's heaviest tiles are about 1.5 times Australia's, at z8, where
+the style draws no contours at all (the fade starts at z9). MapLibre still
+fetches them, because the contour layers have no minimum zoom: a z8 view over
+the Himalaya downloads several of these tiles and draws none. Giving the
+contour layers `minzoom: 9` would avoid that without a rebuild.
+
 ---
 
 ## Test mode
@@ -833,6 +858,15 @@ Collected from the walkthrough above, in rough order of how much they matter:
    The fix is to encode only tiles that touch a DEM cell. Each such tile must
    still be read from the whole merged raster, or tiles on a cell's edge come
    out half empty.
+6. **Contour lines break at every whole-degree line.**
+   - Each DEM tile is traced on its own, and Copernicus tiles share no edge
+     pixels: N27's top row of cells is centred on 28.0000°N, N28's bottom row on
+     28.000278°N.
+   - So every line stops about one cell, 30 m, short of the edge on each side.
+   - It shows from about z13 where lines are dense: obvious on Everest's north
+     face, faint at Mount Hotham. The [[openspec/changes/add-nz-himalaya-regions/inspection/index#A DEM tile edge, z14|inspection report]] has a close-up.
+   - The fix is to trace each tile from the region's VRT, with its grid extended
+     by one cell east and south so neighbours share an edge column.
 
 Fixed along the way:
 - Planetiler's temp mount was the whole of `datasets/tmp/`, which it empties, so
