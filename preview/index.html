@@ -751,9 +751,12 @@
                 });
             }
 
-            // Open on the worker's base map: production's if it serves one, else the test one.
+            // Open on the worker's current base map: the global one in production,
+            // the test one in the sandbox and on dev. squiggly.v1.base, the old
+            // Australia-only one, is only a last resort.
             const bases = entries.filter(Boolean).map(e => `worker:${e.name}`).filter(v => v in BASEMAPS);
-            const base = bases.find(v => v === 'worker:squiggly.v1.base') ?? bases[0];
+            const base = ['worker:squiggly.v1.base-global', 'worker:squiggly.v1.base-test', 'worker:squiggly.v1.base']
+                .find(v => bases.includes(v)) ?? bases[0];
             const stylesheet = document.querySelector('input[name="stylesheet"]:checked');
             if (base && (!stylesheet || stylesheet.value === 'none')) {
                 document.querySelector(`input[name="maps"][value="${base}"]`).checked = true;

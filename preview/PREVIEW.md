@@ -43,12 +43,13 @@ If `R2_PUBLIC_URL` is set, the page also reads that tile worker's index (`GET /`
 
 So a new archive or region shows up without editing the page. If Martin's catalog or the worker's index can't be fetched, its sections say *unreachable* and the rest of the sidebar still works.
 
-With a worker, the page opens on the worker's own base archive (`squiggly.v1.base` if it serves one, else `squiggly.v1.base-test`) instead of OpenFreeMap, so nothing is requested from a third-party base map. Without one, it opens on OpenFreeMap.
+With a worker, the page opens on the worker's own base archive instead of OpenFreeMap, so nothing is requested from a third-party base map. It's `squiggly.v1.base-global` in production, `squiggly.v1.base-test` in the sandbox and on dev, and the old Australia-only `squiggly.v1.base` only if neither is served. Without a worker, it opens on OpenFreeMap.
 
 `preview.sh` writes `config.js` from `.env` on startup, and an exported value takes precedence, so you can target dev without editing `.env`:
 
 ```bash
 R2_PUBLIC_URL=https://dev.tweed.nz ./scripts/preview.sh
+R2_PUBLIC_URL=https://maps.tweed.nz ./scripts/preview.sh   # production, read-only
 ```
 
 `./scripts/sandbox.sh` points it at a local worker serving the test regions and their generated style; see `docs/DEVELOPING.md`.
